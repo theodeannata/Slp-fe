@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { notFound } from "next/navigation";
+import { useAppStore } from "@/lib/store";
 import { api } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import {
@@ -62,6 +64,7 @@ function downloadBlob(blob: Blob, filename: string) {
 
 export default function TaxInvoicesPage() {
   const { formatCurrency } = useTranslation();
+  const { role } = useAppStore();
 
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -80,6 +83,7 @@ export default function TaxInvoicesPage() {
   const [editingCatatanVal, setEditingCatatanVal] = useState("");
 
   const loadData = async () => {
+    if (role === "admin") return;
     setLoading(true);
     setError(null);
     try {
@@ -96,8 +100,9 @@ export default function TaxInvoicesPage() {
   };
 
   useEffect(() => {
+    if (role === "admin") return;
     loadData();
-  }, [year]);
+  }, [year, role]);
 
   const monthCounts = useMemo(() => {
     const counts: Record<number, number> = {};
@@ -189,6 +194,10 @@ export default function TaxInvoicesPage() {
       setActionLoading(false);
     }
   };
+
+  if (role === "admin") {
+    notFound();
+  }
 
   return (
     <div className="space-y-5 max-w-7xl mx-auto font-sans">
