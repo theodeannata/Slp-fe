@@ -11,7 +11,6 @@ export interface TranslationSchema {
     taxInvoices: string;
     purchasesPO: string;
     goodsReceiveNotes: string;
-    paymentsLedger: string;
     bankStatements: string;
     userManagement: string;
     importData: string;
@@ -77,7 +76,6 @@ export interface TranslationSchema {
     taxInvoices: string;
     purchasesPO: string;
     goodsReceiveNotes: string;
-    paymentsLedger: string;
     bankStatements: string;
     userManagement: string;
   };
@@ -315,26 +313,6 @@ export interface TranslationSchema {
     deletedSuccess: string;
     confirmDelete: string;
     grnHistory: string;
-  };
-
-  payments: {
-    title: string;
-    subtitle: string;
-    addNew: string;
-    editPayment: string;
-    paymentDate: string;
-    transferAmount: string;
-    invoiceNo: string;
-    customer: string;
-    invoicePaidAmount: string;
-    notes: string;
-    searchPlaceholder: string;
-    createdSuccess: string;
-    updatedSuccess: string;
-    deletedSuccess: string;
-    confirmDelete: string;
-    totalTransferred: string;
-    totalAllocated: string;
   };
 
   bankStatements: {

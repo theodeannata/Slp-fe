@@ -12,7 +12,6 @@ import {
   ShoppingBag,
   FileText,
   CreditCard,
-  Database,
   LogOut,
   ChevronLeft,
   ChevronRight,
@@ -53,12 +52,6 @@ const navItems: NavItemDef[] = [
     key: "goodsReceiveNotes",
     href: "/goods-receive-notes",
     icon: Truck,
-    roles: ["admin", "master", "db_admin"],
-  },
-  {
-    key: "paymentsLedger",
-    href: "/payments",
-    icon: Database,
     roles: ["admin", "master", "db_admin"],
   },
   {

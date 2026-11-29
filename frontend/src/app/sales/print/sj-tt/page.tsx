@@ -6,21 +6,9 @@ import { useAppStore, Sale } from "@/lib/store";
 import { api } from "@/lib/api";
 import { ArrowLeft, Printer, Edit2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
-function formatDateIndo(dateStr: string): string {
-  if (!dateStr) return "-";
-  try {
-    const date = new Date(dateStr);
-    if (isNaN(date.getTime())) return dateStr;
-    const months = [
-      "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-      "Juli", "Agustus", "September", "Oktober", "November", "Desember"
-    ];
-    return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
-  } catch {
-    return dateStr;
-  }
-}
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { formatDateIndo } from "@/lib/utils";
 
 function PrintSjContent() {
   const searchParams = useSearchParams();
@@ -209,100 +197,100 @@ function PrintSjContent() {
         </div>
 
         {isEditing && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-zinc-200 pt-4 text-xs">
-            <div className="space-y-2">
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Surat Jalan Number:</span>
-                <input
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-border pt-4 text-xs">
+            <div className="space-y-2.5">
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Surat Jalan Number:</Label>
+                <Input
                   type="text"
                   value={sjNumber}
                   onChange={(e) => setSjNumber(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs font-mono"
+                  className="h-8 text-xs font-mono"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Invoice Number:</span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Invoice Number:</Label>
+                <Input
                   type="text"
                   value={invNumber}
                   onChange={(e) => setInvNumber(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs font-mono"
+                  className="h-8 text-xs font-mono"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Tanggal Dokumen:</span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Tanggal Dokumen:</Label>
+                <Input
                   type="date"
                   value={tglInvoice}
                   onChange={(e) => setTglInvoice(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs"
+                  className="h-8 text-xs"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Customer Name:</span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Customer Name:</Label>
+                <Input
                   type="text"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs font-bold"
+                  className="h-8 text-xs font-bold"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">License Plate Number:</span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">License Plate Number:</Label>
+                <Input
                   type="text"
                   value={licensePlate}
                   onChange={(e) => setLicensePlate(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs font-bold uppercase font-mono"
+                  className="h-8 text-xs font-bold uppercase font-mono"
                 />
-              </label>
+              </div>
             </div>
-            <div className="space-y-2">
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Yang Menyerahkan (TT):</span>
-                <input
+            <div className="space-y-2.5">
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Yang Menyerahkan (TT):</Label>
+                <Input
                   type="text"
                   value={ttYangMenyerahkan}
                   onChange={(e) => setTtYangMenyerahkan(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs"
+                  className="h-8 text-xs"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Penerima (TT):</span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Penerima (TT):</Label>
+                <Input
                   type="text"
                   value={ttPenerima}
                   onChange={(e) => setTtPenerima(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs"
+                  className="h-8 text-xs"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Gudang (SJ):</span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Gudang (SJ):</Label>
+                <Input
                   type="text"
                   value={sjGudang}
                   onChange={(e) => setSjGudang(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs"
+                  className="h-8 text-xs"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Pengemudi (SJ):</span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Pengemudi (SJ):</Label>
+                <Input
                   type="text"
                   value={sjPengemudi}
                   onChange={(e) => setSjPengemudi(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs"
+                  className="h-8 text-xs"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Penerima (SJ):</span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Penerima (SJ):</Label>
+                <Input
                   type="text"
                   value={sjPenerima}
                   onChange={(e) => setSjPenerima(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs"
+                  className="h-8 text-xs"
                 />
-              </label>
+              </div>
             </div>
           </div>
         )}

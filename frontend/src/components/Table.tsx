@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -291,11 +292,13 @@ export function Table<T>({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {[8, 20, 50, 100, 250, 500].map((size) => (
-                      <SelectItem key={size} value={String(size)}>
-                        {size}
-                      </SelectItem>
-                    ))}
+                    <SelectGroup>
+                      {[8, 20, 50, 100, 250, 500].map((size) => (
+                        <SelectItem key={size} value={String(size)}>
+                          {size}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
               </div>

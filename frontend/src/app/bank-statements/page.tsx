@@ -37,9 +37,22 @@ import * as XLSX from "xlsx";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table";
+import {
+  FeedbackAlerts,
+  FormFooter,
+  SimpleSelect,
+} from "@/components/shared";
 
 export default function BankStatementsPage() {
   const router = useRouter();
@@ -85,7 +98,7 @@ export default function BankStatementsPage() {
   const [selectedSales, setSelectedSales] = useState<Sale[]>([]);
   const [allocationsMap, setAllocationsMap] = useState<Record<string, number>>({});
 
-  const { register, handleSubmit, reset } = useForm<Partial<BankStatement>>();
+  const { register, handleSubmit, reset, watch, setValue } = useForm<Partial<BankStatement>>();
 
   const loadPeriods = async () => {
     if (role === "admin") return;
@@ -730,24 +743,25 @@ export default function BankStatementsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <select
+          <SimpleSelect
             value={periodMonth}
-            onChange={(e) => setPeriodMonth(e.target.value)}
-            className="h-9 px-3 py-1 bg-background text-foreground border border-input rounded-md text-sm font-semibold shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
-          >
-            <option value="ALL">
-              All Statement Periods (
-              {availablePeriods.length > 0
-                ? `${availablePeriods.reduce((acc, p) => acc + p.count, 0).toLocaleString()} Rows`
-                : `${data.length} Rows`}
-              )
-            </option>
-            {availablePeriods.map((p) => (
-              <option key={p.period_month} value={p.period_month}>
-                Period: {p.period_month} ({formatPeriodLabel(p.period_month)}) ({p.count} rows)
-              </option>
-            ))}
-          </select>
+            onValueChange={setPeriodMonth}
+            className="w-auto min-w-[220px] h-9 text-sm font-semibold shadow-sm"
+            options={[
+              {
+                value: "ALL",
+                label: `All Statement Periods (${
+                  availablePeriods.length > 0
+                    ? `${availablePeriods.reduce((acc, p) => acc + p.count, 0).toLocaleString()} Rows`
+                    : `${data.length} Rows`
+                })`,
+              },
+              ...availablePeriods.map((p) => ({
+                value: p.period_month,
+                label: `Period: ${p.period_month} (${formatPeriodLabel(p.period_month)}) (${p.count} rows)`,
+              })),
+            ]}
+          />
 
           <Button
             variant="outline"
@@ -831,19 +845,7 @@ export default function BankStatementsPage() {
         </div>
       </div>
 
-      {/* Alerts */}
-      {error && (
-        <Alert variant="destructive">
-          <AlertCircle className="w-4 h-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      {success && (
-        <Alert className="border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <AlertDescription>{success}</AlertDescription>
-        </Alert>
-      )}
+      <FeedbackAlerts error={error} success={success} />
 
       {/* Summary KPI Grid */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -930,29 +932,24 @@ export default function BankStatementsPage() {
                 const isActive = categoryFilter === key;
                 const count = categoryCounts[key] ?? 0;
                 return (
-                  <button
+                  <Button
                     key={key}
                     type="button"
+                    size="sm"
+                    variant={isActive ? "secondary" : "ghost"}
                     onClick={() => setCategoryFilter(key)}
-                    className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-all duration-150 ${
-                      isActive
-                        ? "bg-background text-foreground shadow-sm font-semibold ring-1 ring-border/60"
-                        : "text-muted-foreground hover:text-foreground hover:bg-background/50 font-medium"
+                    className={`h-7 px-2.5 rounded-lg text-xs gap-1.5 ${
+                      isActive ? "bg-background text-foreground shadow-sm font-semibold ring-1 ring-border/60" : "text-muted-foreground font-medium"
                     }`}
                   >
                     <span>{label}</span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono leading-none tracking-tight transition-colors ${
-                        isActive
-                          ? "bg-primary/10 text-primary font-bold dark:bg-primary/20"
-                          : count > 0
-                          ? "bg-background/80 text-foreground/70 border border-border/60"
-                          : "opacity-40 bg-muted text-muted-foreground"
-                      }`}
+                    <Badge
+                      variant={isActive ? "default" : "outline"}
+                      className={`px-1.5 py-0 h-4 text-[10px] font-mono ${count === 0 && !isActive ? "opacity-40" : ""}`}
                     >
                       {count.toLocaleString()}
-                    </span>
-                  </button>
+                    </Badge>
+                  </Button>
                 );
               })}
             </div>
@@ -975,117 +972,76 @@ export default function BankStatementsPage() {
         <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between pt-2.5 border-t border-border/50">
           <div className="flex flex-wrap items-center gap-2">
             {/* Flow Type Toggle */}
-            <div className="inline-flex rounded-xl border border-border p-1 bg-muted/40 text-xs">
-              <button
-                type="button"
-                onClick={() => setTypeFilter("ALL")}
-                className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
-                  typeFilter === "ALL"
-                    ? "bg-background text-foreground shadow-sm font-semibold ring-1 ring-border/60"
-                    : "text-muted-foreground hover:text-foreground hover:bg-background/50"
-                }`}
-              >
-                All Flows
-              </button>
-              <button
-                type="button"
-                onClick={() => setTypeFilter("INFLOW")}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition-all ${
-                  typeFilter === "INFLOW"
-                    ? "bg-emerald-500 text-white shadow-sm font-semibold"
-                    : "text-emerald-600 dark:text-emerald-400 hover:bg-background/50"
-                }`}
-              >
-                <ArrowDownLeft className="w-3 h-3" />
-                Masuk
-              </button>
-              <button
-                type="button"
-                onClick={() => setTypeFilter("OUTFLOW")}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition-all ${
-                  typeFilter === "OUTFLOW"
-                    ? "bg-rose-500 text-white shadow-sm font-semibold"
-                    : "text-rose-600 dark:text-rose-400 hover:bg-background/50"
-                }`}
-              >
-                <ArrowUpRight className="w-3 h-3" />
-                Keluar
-              </button>
+            <div className="inline-flex rounded-xl border border-border p-1 bg-muted/40 text-xs gap-0.5">
+              {([
+                { key: "ALL", label: "All Flows" },
+                { key: "INFLOW", label: "Masuk", icon: ArrowDownLeft },
+                { key: "OUTFLOW", label: "Keluar", icon: ArrowUpRight },
+              ] as const).map((f) => {
+                const Icon = "icon" in f ? f.icon : null;
+                return (
+                  <Button
+                    key={f.key}
+                    type="button"
+                    size="sm"
+                    variant={typeFilter === f.key ? "default" : "ghost"}
+                    onClick={() => setTypeFilter(f.key)}
+                    className="h-7 px-2.5 rounded-lg text-xs font-medium gap-1"
+                  >
+                    {Icon && <Icon className="w-3 h-3" />}
+                    {f.label}
+                  </Button>
+                );
+              })}
             </div>
 
             {/* Reconciliation Match Status Toggle */}
-            <div className="inline-flex rounded-xl border border-border p-1 bg-muted/40 text-xs">
-              <button
-                type="button"
-                onClick={() => setStatusFilter("ALL")}
-                className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
-                  statusFilter === "ALL"
-                    ? "bg-background text-foreground shadow-sm font-semibold ring-1 ring-border/60"
-                    : "text-muted-foreground hover:text-foreground hover:bg-background/50"
-                }`}
-              >
-                All Status
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter("MATCHED")}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition-all ${
-                  statusFilter === "MATCHED"
-                    ? "bg-blue-600 text-white shadow-sm font-semibold"
-                    : "text-blue-600 dark:text-blue-400 hover:bg-background/50"
-                }`}
-              >
-                <Check className="w-3 h-3" />
-                Matched ({matchedCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter("SUGGESTED")}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition-all ${
-                  statusFilter === "SUGGESTED"
-                    ? "bg-amber-500 text-white shadow-sm font-bold"
-                    : suggestedCount > 0
-                    ? "text-amber-500 font-bold hover:bg-amber-500/10"
-                    : "text-muted-foreground hover:bg-background/50"
-                }`}
-                title="Review payments recognized from known customers"
-              >
-                <AlertCircle className="w-3 h-3" />
-                Known Customer ({suggestedCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter("UNMATCHED")}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition-all ${
-                  statusFilter === "UNMATCHED"
-                    ? "bg-slate-700 dark:bg-slate-300 text-white dark:text-black shadow-sm font-semibold"
-                    : "text-muted-foreground hover:bg-background/50"
-                }`}
-              >
-                Unmatched ({unmatchedCount})
-              </button>
+            <div className="inline-flex rounded-xl border border-border p-1 bg-muted/40 text-xs gap-0.5">
+              {([
+                { key: "ALL", label: "All Status" },
+                { key: "MATCHED", label: `Matched (${matchedCount})`, icon: Check },
+                { key: "SUGGESTED", label: `Known Customer (${suggestedCount})`, icon: AlertCircle },
+                { key: "UNMATCHED", label: `Unmatched (${unmatchedCount})` },
+              ] as const).map((s) => {
+                const Icon = "icon" in s ? s.icon : null;
+                return (
+                  <Button
+                    key={s.key}
+                    type="button"
+                    size="sm"
+                    variant={statusFilter === s.key ? "default" : "ghost"}
+                    onClick={() => setStatusFilter(s.key)}
+                    className="h-7 px-2.5 rounded-lg text-xs font-medium gap-1"
+                  >
+                    {Icon && <Icon className="w-3 h-3" />}
+                    {s.label}
+                  </Button>
+                );
+              })}
             </div>
           </div>
 
           {/* Universal Search Input */}
           <div className="relative w-full md:w-80">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input
+            <Input
               type="text"
               placeholder="Search description, invoice, amount..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-8 py-1.5 bg-background border border-border rounded-xl text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
+              className="pl-9 pr-8 h-9 text-sm font-medium shadow-sm"
             />
             {searchQuery && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 title="Clear search"
               >
                 <X className="w-3.5 h-3.5" />
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -1103,175 +1059,185 @@ export default function BankStatementsPage() {
             {t.common.noMatchingRecords}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-muted/40 border-b border-border text-xs uppercase font-semibold text-muted-foreground">
-                <tr>
-                  <th className="p-3.5 w-10 text-center">
-                    <input
-                      type="checkbox"
-                      checked={
-                        filteredData.filter((r) => r.masuk && r.masuk > 0).length > 0 &&
-                        filteredData
-                          .filter((r) => r.masuk && r.masuk > 0)
-                          .every((r) => selectedBankRowIds.includes(r.id))
+          <Table>
+            <TableHeader className="bg-muted/40 text-xs uppercase font-semibold text-muted-foreground">
+              <TableRow className="hover:bg-muted/40">
+                <TableHead className="p-3.5 w-10 text-center">
+                  <Checkbox
+                    checked={
+                      filteredData.filter((r) => r.masuk && r.masuk > 0).length > 0 &&
+                      filteredData
+                        .filter((r) => r.masuk && r.masuk > 0)
+                        .every((r) => selectedBankRowIds.includes(r.id))
+                    }
+                    onCheckedChange={(checked) => {
+                      if (checked) {
+                        const creditIds = filteredData.filter((r) => r.masuk && r.masuk > 0).map((r) => r.id);
+                        setSelectedBankRowIds(creditIds);
+                      } else {
+                        setSelectedBankRowIds([]);
                       }
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          const creditIds = filteredData.filter((r) => r.masuk && r.masuk > 0).map((r) => r.id);
-                          setSelectedBankRowIds(creditIds);
-                        } else {
-                          setSelectedBankRowIds([]);
-                        }
-                      }}
-                      className="w-4 h-4 text-primary rounded border-border focus:ring-primary cursor-pointer"
+                    }}
+                  />
+                </TableHead>
+                <TableHead className="p-3.5 w-36">{t.bankStatements.transactionDate}</TableHead>
+                <TableHead className="p-3.5">{t.bankStatements.description}</TableHead>
+                <TableHead className="p-3.5 w-40 text-right">{t.bankStatements.credit}</TableHead>
+                <TableHead className="p-3.5 w-40 text-right">{t.bankStatements.debit}</TableHead>
+                <TableHead className="p-3.5 w-36">ACCOUNT</TableHead>
+                <TableHead className="p-3.5 w-44 text-right">SALDO</TableHead>
+                <TableHead className="p-3.5 w-44">{t.bankStatements.reconciliationStatus}</TableHead>
+                <TableHead className="p-3.5 w-28 text-center">{t.common.actions}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredData.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell className="p-2 text-center">
+                    {row.masuk && row.masuk > 0 ? (
+                      <Checkbox
+                        checked={selectedBankRowIds.includes(row.id)}
+                        onCheckedChange={(checked) => {
+                          if (checked) {
+                            setSelectedBankRowIds((prev) => [...prev, row.id]);
+                          } else {
+                            setSelectedBankRowIds((prev) => prev.filter((id) => id !== row.id));
+                          }
+                        }}
+                      />
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="p-2">
+                    <Input
+                      type="date"
+                      value={row.tanggal || ""}
+                      onChange={(e) => handleCellChange(row.id, "tanggal", e.target.value)}
+                      className="h-8 px-2 text-xs font-semibold"
                     />
-                  </th>
-                  <th className="p-3.5 w-36">{t.bankStatements.transactionDate}</th>
-                  <th className="p-3.5">{t.bankStatements.description}</th>
-                  <th className="p-3.5 w-40 text-right">{t.bankStatements.credit}</th>
-                  <th className="p-3.5 w-40 text-right">{t.bankStatements.debit}</th>
-                  <th className="p-3.5 w-36">ACCOUNT</th>
-                  <th className="p-3.5 w-44 text-right">SALDO</th>
-                  <th className="p-3.5 w-44">{t.bankStatements.reconciliationStatus}</th>
-                  <th className="p-3.5 w-28 text-center">{t.common.actions}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredData.map((row) => (
-                  <tr key={row.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="p-2 text-center">
-                      {row.masuk && row.masuk > 0 ? (
-                        <input
-                          type="checkbox"
-                          checked={selectedBankRowIds.includes(row.id)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedBankRowIds((prev) => [...prev, row.id]);
-                            } else {
-                              setSelectedBankRowIds((prev) => prev.filter((id) => id !== row.id));
-                            }
-                          }}
-                          className="w-4 h-4 text-primary rounded border-border focus:ring-primary cursor-pointer"
-                        />
-                      ) : null}
-                    </td>
-                    <td className="p-2">
-                      <input
-                        type="date"
-                        value={row.tanggal || ""}
-                        onChange={(e) => handleCellChange(row.id, "tanggal", e.target.value)}
-                        className="w-full px-2 py-1.5 bg-background border border-border rounded-lg text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </td>
-                    <td className="p-2">
-                      <input
-                        type="text"
-                        value={row.keterangan || ""}
-                        onChange={(e) => handleCellChange(row.id, "keterangan", e.target.value)}
-                        className="w-full px-2 py-1.5 bg-background border border-border rounded-lg text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </td>
-                    <td className="p-2">
-                      <input
-                        type="number"
-                        value={row.masuk || ""}
-                        placeholder="0"
-                        onChange={(e) => handleCellChange(row.id, "masuk", e.target.value)}
-                        className="w-full px-2 py-1.5 bg-background border border-border rounded-lg text-xs font-bold text-right text-emerald-500 dark:text-emerald-400 focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </td>
-                    <td className="p-2">
-                      <input
-                        type="number"
-                        value={row.keluar || ""}
-                        placeholder="0"
-                        onChange={(e) => handleCellChange(row.id, "keluar", e.target.value)}
-                        className="w-full px-2 py-1.5 bg-background border border-border rounded-lg text-xs font-bold text-right text-rose-500 dark:text-rose-400 focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </td>
-                    <td className="p-2">
-                      <select
-                        value={row.account || "AR"}
-                        onChange={(e) => handleCellChange(row.id, "account", e.target.value)}
-                        className="w-full px-2 py-1.5 bg-background border border-border rounded-lg text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-primary"
-                      >
-                        <option value="AR">AR (Sales)</option>
-                        <option value="AP">AP (Purchases)</option>
-                        <option value="Biaya">Biaya</option>
-                        <option value="Biaya PS">Biaya PS</option>
-                        <option value="CB">CB (Payroll)</option>
-                        <option value="Komisi">Komisi</option>
-                      </select>
-                    </td>
-                    <td className="p-3 text-right font-bold text-blue-500 text-xs">
-                      {formatRupiah(row.saldo)}
-                    </td>
-                    <td className="p-3">
-                      {row.no_invoice ? (
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-xs font-bold text-purple-400 bg-purple-500/10 px-2 py-1 rounded-md border border-purple-500/20">
-                            {row.no_invoice}
-                          </span>
-                          <button
-                            onClick={() => handleUnmatch(row)}
-                            className="p-1 text-muted-foreground hover:text-destructive transition-colors"
-                            title="Unlink Payment Assignment"
-                          >
-                            <Unlink className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ) : (row.suggested_customer || row.suggested_invoice) ? (
-                        <div className="flex flex-col gap-1.5 items-start">
-                          <span
-                            className="font-medium text-[11px] font-bold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20 max-w-[220px] truncate"
-                            title={`Recognized Customer: ${row.suggested_customer || row.suggested_invoice}`}
-                          >
-                            Cust: {row.suggested_customer || row.suggested_invoice}
-                          </span>
-                          <button
-                            onClick={() => openMatchModal([row], row.suggested_customer || undefined)}
-                            className="px-2.5 py-1 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-colors flex items-center gap-1.5 shadow-sm"
-                            title="Filter open unpaid invoices for this recognized customer"
-                          >
-                            <LinkIcon className="w-3.5 h-3.5" /> Match Invoices
-                          </button>
-                        </div>
-                      ) : row.masuk && row.masuk > 0 ? (
-                        <button
-                          onClick={() => openMatchModal([row])}
-                          className="px-2.5 py-1 text-xs font-semibold text-emerald-600 bg-emerald-500/10 hover:bg-emerald-500/20 rounded-lg flex items-center gap-1.5 transition-colors border border-emerald-500/20"
-                          title="Assign to Sales Invoice(s)"
+                  </TableCell>
+                  <TableCell className="p-2">
+                    <Input
+                      type="text"
+                      value={row.keterangan || ""}
+                      onChange={(e) => handleCellChange(row.id, "keterangan", e.target.value)}
+                      className="h-8 px-2 text-xs font-semibold"
+                    />
+                  </TableCell>
+                  <TableCell className="p-2">
+                    <Input
+                      type="number"
+                      value={row.masuk || ""}
+                      placeholder="0"
+                      onChange={(e) => handleCellChange(row.id, "masuk", e.target.value)}
+                      className="h-8 px-2 text-xs font-bold text-right text-emerald-500 dark:text-emerald-400"
+                    />
+                  </TableCell>
+                  <TableCell className="p-2">
+                    <Input
+                      type="number"
+                      value={row.keluar || ""}
+                      placeholder="0"
+                      onChange={(e) => handleCellChange(row.id, "keluar", e.target.value)}
+                      className="h-8 px-2 text-xs font-bold text-right text-rose-500 dark:text-rose-400"
+                    />
+                  </TableCell>
+                  <TableCell className="p-2">
+                    <SimpleSelect
+                      value={row.account || "AR"}
+                      onValueChange={(val) => handleCellChange(row.id, "account", val)}
+                      size="sm"
+                      className="h-8 text-xs font-bold"
+                      options={[
+                        { value: "AR", label: "AR (Sales)" },
+                        { value: "AP", label: "AP (Purchases)" },
+                        { value: "Biaya", label: "Biaya" },
+                        { value: "Biaya PS", label: "Biaya PS" },
+                        { value: "CB", label: "CB (Payroll)" },
+                        { value: "Komisi", label: "Komisi" },
+                      ]}
+                    />
+                  </TableCell>
+                  <TableCell className="p-3 text-right font-bold text-blue-500 text-xs">
+                    {formatRupiah(row.saldo)}
+                  </TableCell>
+                  <TableCell className="p-3">
+                    {row.no_invoice ? (
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-xs font-bold text-purple-400 bg-purple-500/10 px-2 py-1 rounded-md border border-purple-500/20">
+                          {row.no_invoice}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => handleUnmatch(row)}
+                          className="text-muted-foreground hover:text-destructive"
+                          title="Unlink Payment Assignment"
                         >
-                          <LinkIcon className="w-3.5 h-3.5" /> Assign
-                        </button>
-                      ) : (
-                        <span className="text-muted-foreground text-xs">-</span>
-                      )}
-                    </td>
-                    <td className="p-2 text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        <button
-                          onClick={() => handleSaveRow(row)}
-                          className="p-1.5 text-muted-foreground hover:text-primary transition-colors"
-                          title="Save inline changes"
-                        >
-                          <Save className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteRow(row.id)}
-                          className="p-1.5 text-muted-foreground hover:text-destructive transition-colors"
-                          title="Delete entry"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                          <Unlink className="w-3.5 h-3.5" />
+                        </Button>
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    ) : (row.suggested_customer || row.suggested_invoice) ? (
+                      <div className="flex flex-col gap-1.5 items-start">
+                        <span
+                          className="font-medium text-[11px] font-bold text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20 max-w-[220px] truncate"
+                          title={`Recognized Customer: ${row.suggested_customer || row.suggested_invoice}`}
+                        >
+                          Cust: {row.suggested_customer || row.suggested_invoice}
+                        </span>
+                        <Button
+                          type="button"
+                          size="xs"
+                          onClick={() => openMatchModal([row], row.suggested_customer || undefined)}
+                          className="text-xs font-bold gap-1.5 shadow-sm"
+                          title="Filter open unpaid invoices for this recognized customer"
+                        >
+                          <LinkIcon className="w-3.5 h-3.5" /> Match Invoices
+                        </Button>
+                      </div>
+                    ) : row.masuk && row.masuk > 0 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => openMatchModal([row])}
+                        className="text-xs font-semibold text-emerald-600 bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/20 gap-1.5"
+                        title="Assign to Sales Invoice(s)"
+                      >
+                        <LinkIcon className="w-3.5 h-3.5" /> Assign
+                      </Button>
+                    ) : (
+                      <span className="text-muted-foreground text-xs">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="p-2 text-center">
+                    <div className="flex items-center justify-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => handleSaveRow(row)}
+                        className="text-muted-foreground hover:text-primary"
+                        title="Save inline changes"
+                      >
+                        <Save className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => handleDeleteRow(row.id)}
+                        className="text-muted-foreground hover:text-destructive"
+                        title="Delete entry"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
       </div>
 
@@ -1305,9 +1271,9 @@ export default function BankStatementsPage() {
           <div>
             <div className="flex justify-between items-center mb-1.5">
               <div className="flex items-center gap-2">
-                <label className="block text-xs font-bold text-foreground">
+                <Label className="block text-xs font-bold text-foreground">
                   Select Target Invoices (`penjualan`)
-                </label>
+                </Label>
                 {salesSearch && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold">
                     Filter: {salesSearch} ({filteredSales.length})
@@ -1315,24 +1281,26 @@ export default function BankStatementsPage() {
                 )}
               </div>
               {selectedSales.length > 0 && (
-                <button
+                <Button
                   type="button"
+                  variant="link"
+                  size="xs"
                   onClick={handleAutoDistributeFunds}
-                  className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1"
+                  className="h-auto p-0 text-[11px] font-bold gap-1"
                 >
                   <Zap className="w-3 h-3 text-amber-400" /> Auto-Distribute Funds
-                </button>
+                </Button>
               )}
             </div>
 
             <div className="relative mb-2">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input
+              <Input
                 type="text"
                 placeholder="Type customer name or invoice code (e.g. 0207)..."
                 value={salesSearch}
                 onChange={(e) => setSalesSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 bg-background border border-border rounded-lg text-xs font-medium"
+                className="pl-8 h-8 text-xs font-medium"
               />
             </div>
 
@@ -1348,12 +1316,7 @@ export default function BankStatementsPage() {
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => {}} // Handled by div onClick
-                        className="w-4 h-4 text-primary rounded border-border focus:ring-primary pointer-events-none"
-                      />
+                      <Checkbox checked={isSelected} className="pointer-events-none" />
                       <div>
                         <p className="font-mono text-primary font-bold">{s.kode_unik}</p>
                         <p className="text-muted-foreground text-[11px]">{s.customer}</p>
@@ -1386,7 +1349,7 @@ export default function BankStatementsPage() {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-[10px] text-amber-500 font-semibold">Bal: {formatRupiah(s.sisa)}</span>
-                      <input
+                      <Input
                         type="number"
                         value={allocationsMap[s.kode_unik] ?? 0}
                         onChange={(e) => {
@@ -1396,7 +1359,7 @@ export default function BankStatementsPage() {
                             [s.kode_unik]: val,
                           }));
                         }}
-                        className="w-32 px-2 py-1 bg-background border border-border rounded-lg text-right font-bold text-emerald-500 text-xs focus:ring-1 focus:ring-primary"
+                        className="w-32 h-7 px-2 text-right font-bold text-emerald-500 text-xs"
                       />
                     </div>
                   </div>
@@ -1428,39 +1391,34 @@ export default function BankStatementsPage() {
           {/* Explicit Remember Payer Option */}
           {selectedBankRows.length > 0 && selectedSales.length > 0 && (
             <div className="flex items-start gap-3 p-3 bg-muted/40 border border-border rounded-xl">
-              <input
-                type="checkbox"
+              <Checkbox
                 id="rememberPayerCheck"
                 checked={rememberPayer}
-                onChange={(e) => setRememberPayer(e.target.checked)}
-                className="mt-0.5 w-4 h-4 text-primary rounded border-border focus:ring-primary cursor-pointer shrink-0"
+                onCheckedChange={(checked) => setRememberPayer(Boolean(checked))}
+                className="mt-0.5 shrink-0"
               />
-              <label htmlFor="rememberPayerCheck" className="text-xs font-semibold text-foreground cursor-pointer select-none">
+              <Label htmlFor="rememberPayerCheck" className="text-xs font-semibold text-foreground cursor-pointer select-none block">
                 Remember payer account for {selectedSales.length === 1 ? selectedSales[0].customer : "selected customer(s)"}
                 <span className="block text-[11px] text-muted-foreground font-normal mt-0.5">
                   Explicitly maps the bank sender name so future statements from this payer automatically match this customer.
                 </span>
-              </label>
+              </Label>
             </div>
           )}
 
           <div className="flex justify-end gap-3 pt-3 border-t border-border">
-            <button
-              type="button"
-              onClick={() => setManualMatchModalOpen(false)}
-              className="px-4 py-2 border border-border rounded-xl text-xs font-semibold hover:bg-muted"
-            >
+            <Button type="button" variant="outline" onClick={() => setManualMatchModalOpen(false)}>
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               disabled={selectedSales.length === 0 || actionLoading}
               onClick={handleConfirmBatchMatch}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-2 disabled:opacity-50 shadow-md"
+              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold gap-2 shadow-md"
             >
               {actionLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               Confirm Batch Assignment
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>
@@ -1468,73 +1426,61 @@ export default function BankStatementsPage() {
       {/* Add Row Modal */}
       <Modal isOpen={addModalOpen} onClose={() => setAddModalOpen(false)} title="Add Manual Statement Entry">
         <form onSubmit={handleSubmit(handleAddSubmit)} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">Transaction Date</label>
-            <input
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-muted-foreground">Transaction Date</Label>
+            <Input
               type="date"
               defaultValue={new Date().toISOString().split("T")[0]}
               {...register("tanggal", { required: true })}
-              className="w-full px-3 py-2 bg-background border border-border rounded-xl text-sm"
             />
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">Description / Memo</label>
-            <input
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-muted-foreground">Description / Memo</Label>
+            <Input
               type="text"
               placeholder="e.g. SLP/INV/0426/0207 SORIN MAHARASA PT"
               {...register("keterangan", { required: true })}
-              className="w-full px-3 py-2 bg-background border border-border rounded-xl text-sm"
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1">Masuk (Inflow CR)</label>
-              <input
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-muted-foreground">Masuk (Inflow CR)</Label>
+              <Input
                 type="number"
                 placeholder="0"
                 {...register("masuk")}
-                className="w-full px-3 py-2 bg-background border border-border rounded-xl text-sm"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1">Keluar (Outflow DB)</label>
-              <input
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-muted-foreground">Keluar (Outflow DB)</Label>
+              <Input
                 type="number"
                 placeholder="0"
                 {...register("keluar")}
-                className="w-full px-3 py-2 bg-background border border-border rounded-xl text-sm"
               />
             </div>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">Account Category</label>
-            <select {...register("account")} className="w-full px-3 py-2 bg-background border border-border rounded-xl text-sm">
-              <option value="AR">AR (Account Receivable / Sales)</option>
-              <option value="AP">AP (Account Payable / Purchases)</option>
-              <option value="Biaya">Biaya (Operational Expenses)</option>
-              <option value="Biaya PS">Biaya PS (Shareholder / Admin Fees)</option>
-              <option value="CB">CB (Cash Bank / Payroll)</option>
-              <option value="Komisi">Komisi (Commissions)</option>
-            </select>
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-muted-foreground">Account Category</Label>
+            <SimpleSelect
+              value={watch("account") || "AR"}
+              onValueChange={(val) => setValue("account", val)}
+              options={[
+                { value: "AR", label: "AR (Account Receivable / Sales)" },
+                { value: "AP", label: "AP (Account Payable / Purchases)" },
+                { value: "Biaya", label: "Biaya (Operational Expenses)" },
+                { value: "Biaya PS", label: "Biaya PS (Shareholder / Admin Fees)" },
+                { value: "CB", label: "CB (Cash Bank / Payroll)" },
+                { value: "Komisi", label: "Komisi (Commissions)" },
+              ]}
+            />
           </div>
 
-          <div className="flex justify-end gap-3 pt-4">
-            <button
-              type="button"
-              onClick={() => setAddModalOpen(false)}
-              className="px-4 py-2 border border-border rounded-xl text-sm font-semibold hover:bg-muted"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={actionLoading}
-              className="px-4 py-2 bg-primary text-primary-foreground rounded-xl text-sm font-semibold hover:bg-primary/90 flex items-center gap-2"
-            >
-              {actionLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-              Save Entry
-            </button>
-          </div>
+          <FormFooter
+            onCancel={() => setAddModalOpen(false)}
+            submitLabel="Save Entry"
+            loading={actionLoading}
+          />
         </form>
       </Modal>
 
@@ -1587,16 +1533,18 @@ export default function BankStatementsPage() {
                     <p className="text-[11px] text-muted-foreground">{(uploadFile.size / 1024).toFixed(1)} KB</p>
                   </div>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-xs"
                   onClick={(e) => {
                     e.stopPropagation();
                     setUploadFile(null);
                   }}
-                  className="p-1 text-muted-foreground hover:text-foreground rounded-lg"
+                  className="text-muted-foreground hover:text-foreground"
                 >
                   <X className="w-4 h-4" />
-                </button>
+                </Button>
               </div>
             ) : (
               <>
@@ -1613,31 +1561,31 @@ export default function BankStatementsPage() {
 
           {/* Action Buttons */}
           <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() => {
                 setUploadModalOpen(false);
                 setUploadFile(null);
                 setIsDragging(false);
               }}
-              className="px-4 py-2 border border-border rounded-xl text-xs font-semibold hover:bg-muted"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="outline"
               disabled={!uploadFile || actionLoading}
               onClick={() => handleUpload(false)}
-              className="px-4 py-2 border border-border bg-background hover:bg-muted text-foreground rounded-xl text-xs font-semibold disabled:opacity-50 transition-colors"
               title="Upload file into ledger without matching invoices"
             >
               Upload Only
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               disabled={!uploadFile || actionLoading}
               onClick={() => handleUpload(true)}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 shadow-md transition-colors"
+              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold gap-1.5 shadow-md"
               title="Upload file and run automatic reconciliation immediately"
             >
               {actionLoading ? (
@@ -1646,7 +1594,7 @@ export default function BankStatementsPage() {
                 <Zap className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
               )}
               Upload & Auto-Match
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>

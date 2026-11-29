@@ -8,14 +8,22 @@ import {
   FileText,
   Printer,
   Search,
-  AlertCircle,
   ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Label } from "@/components/ui/label";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table";
+import { FeedbackAlerts, PageHeader, SimpleSelect } from "@/components/shared";
 
 const DEFAULT_VEHICLES = [
   { plate: "B 9608 BRV", label: "B 9608 BRV (Truck)" },
@@ -26,6 +34,8 @@ const DEFAULT_VEHICLES = [
 export default function InvoicingPage() {
   const { t, formatCurrency } = useTranslation();
   const { sales, purchasesPT, purchasesNonPT, isMockMode, role } = useAppStore();
+  const currentYear = String(new Date().getFullYear());
+  const isAdmin = role === "admin";
   const [activeCenterTab, setActiveCenterTab] = useState<"sales" | "purchases">("sales");
 
   // Invoice / Sales states
@@ -75,8 +85,11 @@ export default function InvoicingPage() {
         let allSales: Sale[] = [];
         if (isMockMode) {
           allSales = useAppStore.getState().sales;
+          if (isAdmin) {
+            allSales = allSales.filter((s) => s.tgl && s.tgl.substring(0, 4) === currentYear);
+          }
         } else {
-          allSales = await api.sales.list();
+          allSales = await api.sales.list(undefined, undefined, isAdmin ? currentYear : undefined);
         }
         
         // Group by no_sj_inv and get latest date + customer
@@ -103,7 +116,7 @@ export default function InvoicingPage() {
       }
     };
     loadInvoiceNumbers();
-  }, [isMockMode, sales, activeCenterTab]);
+  }, [isMockMode, sales, activeCenterTab, role]);
 
   // Load Purchase Orders list
   useEffect(() => {
@@ -163,12 +176,15 @@ export default function InvoicingPage() {
 
   // Available Years memos
   const salesYears = useMemo(() => {
+    if (isAdmin) {
+      return [currentYear];
+    }
     const years = invoiceList
       .map((inv) => (inv.tgl ? inv.tgl.substring(0, 4) : ""))
       .filter(Boolean);
     const unique = Array.from(new Set(years)).sort().reverse();
     return unique;
-  }, [invoiceList]);
+  }, [invoiceList, isAdmin, currentYear]);
 
   const poYears = useMemo(() => {
     const years = poList
@@ -180,10 +196,16 @@ export default function InvoicingPage() {
 
   // Auto-select latest year
   useEffect(() => {
+    if (isAdmin) {
+      if (selectedSalesYear !== currentYear) {
+        setSelectedSalesYear(currentYear);
+      }
+      return;
+    }
     if (salesYears.length > 0 && !selectedSalesYear) {
       setSelectedSalesYear(salesYears[0]);
     }
-  }, [salesYears, selectedSalesYear]);
+  }, [salesYears, selectedSalesYear, isAdmin, currentYear]);
 
   useEffect(() => {
     if (poYears.length > 0 && !selectedPoYear) {
@@ -399,13 +421,11 @@ export default function InvoicingPage() {
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto font-sans">
-      {/* Header */}
-      <div className="border-b border-border-custom pb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">{t.invoicing.title}</h1>
-        <p className="text-xs text-slate-500 mt-0.5">
-          {t.invoicing.subtitle}
-        </p>
-      </div>
+      <PageHeader
+        bordered
+        title={t.invoicing.title}
+        subtitle={t.invoicing.subtitle}
+      />
 
       {/* Tab Switcher (Only visible for Master account holders since PO is master-only) */}
       {role === "master" && (
@@ -417,12 +437,7 @@ export default function InvoicingPage() {
         </Tabs>
       )}
 
-      {error && (
-        <Alert variant="destructive">
-          <AlertCircle className="w-4 h-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      <FeedbackAlerts error={error} />
 
       {/* Main Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -492,22 +507,25 @@ export default function InvoicingPage() {
             </div>
 
           {/* Matches List */}
-          <div className="border border-border-custom rounded-xl max-h-[300px] overflow-y-auto divide-y divide-border-custom bg-card-bg/40">
+          <div className="border border-border rounded-xl max-h-[300px] overflow-y-auto divide-y divide-border bg-card/40">
             {activeCenterTab === "sales" ? (
               <>
                 {filteredInvoiceNumbers.map((item) => (
-                  <button
+                  <Button
                     key={item.no_sj_inv}
+                    type="button"
+                    variant="ghost"
                     onClick={() => handleSelectInvoice(item.no_sj_inv)}
-                    className={`w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-zinc-900/50 block transition-colors cursor-pointer
-                      ${selectedInvoiceNo === item.no_sj_inv ? "bg-primary-light text-primary border-r-2 border-primary" : "text-foreground"}`}
+                    className={`w-full h-auto justify-start text-left px-4 py-3 rounded-none flex-col items-start ${
+                      selectedInvoiceNo === item.no_sj_inv ? "bg-primary/10 text-primary border-r-2 border-primary" : "text-foreground"
+                    }`}
                   >
                     <div className="text-xs font-bold font-mono">{item.no_sj_inv}</div>
-                    <div className="text-[10px] text-slate-400 mt-0.5 font-medium truncate">{item.customer}</div>
-                  </button>
+                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium truncate w-full">{item.customer}</div>
+                  </Button>
                 ))}
                 {filteredInvoiceNumbers.length === 0 && (
-                  <div className="p-4 text-center text-slate-450 text-[10px]">
+                  <div className="p-4 text-center text-muted-foreground text-[10px]">
                     {t.common.noMatchingRecords}
                   </div>
                 )}
@@ -515,18 +533,21 @@ export default function InvoicingPage() {
             ) : (
               <>
                 {filteredPoNumbers.map((item) => (
-                  <button
+                  <Button
                     key={item.no_po}
+                    type="button"
+                    variant="ghost"
                     onClick={() => handleSelectPo(item.no_po, item.tab)}
-                    className={`w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-zinc-900/50 block transition-colors cursor-pointer
-                      ${selectedPoNo === item.no_po ? "bg-primary-light text-primary border-r-2 border-primary" : "text-foreground"}`}
+                    className={`w-full h-auto justify-start text-left px-4 py-3 rounded-none flex-col items-start ${
+                      selectedPoNo === item.no_po ? "bg-primary/10 text-primary border-r-2 border-primary" : "text-foreground"
+                    }`}
                   >
                     <div className="text-xs font-bold font-mono">{item.no_po}</div>
-                    <div className="text-[10px] text-slate-400 mt-0.5 font-medium truncate">{item.vendor}</div>
-                  </button>
+                    <div className="text-[10px] text-muted-foreground mt-0.5 font-medium truncate w-full">{item.vendor}</div>
+                  </Button>
                 ))}
                 {filteredPoNumbers.length === 0 && (
-                  <div className="p-4 text-center text-slate-450 text-[10px]">
+                  <div className="p-4 text-center text-muted-foreground text-[10px]">
                     {t.common.noMatchingRecords}
                   </div>
                 )}
@@ -546,23 +567,20 @@ export default function InvoicingPage() {
                   <h3 className="font-bold text-sm text-foreground">{t.invoicing.actions}</h3>
                   
                   {/* Vehicle selection dropdown */}
-                  <div className="space-y-2 border-b border-border-custom/50 pb-4">
-                    <label className="block text-[11px] font-bold text-slate-400">
+                  <div className="space-y-2 border-b border-border/50 pb-4">
+                    <Label className="block text-[11px] font-bold text-muted-foreground">
                       {t.invoicing.selectVehicle}
-                    </label>
+                    </Label>
                     <div className="flex flex-col gap-2.5">
-                      <select
+                      <SimpleSelect
                         value={showCustomInput ? "__new__" : selectedVehicle}
-                        onChange={(e) => handleVehicleChange(e.target.value)}
-                        className="w-full px-3 py-2 border border-border-custom rounded-xl bg-card-bg text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
-                      >
-                        {vehicles.map((v) => (
-                          <option key={v.plate} value={v.plate}>
-                            {v.label}
-                          </option>
-                        ))}
-                        <option value="__new__">+ {t.invoicing.addCustomVehicle}...</option>
-                      </select>
+                        onValueChange={handleVehicleChange}
+                        className="text-xs"
+                        options={[
+                          ...vehicles.map((v) => ({ value: v.plate, label: v.label })),
+                          { value: "__new__", label: `+ ${t.invoicing.addCustomVehicle}...` },
+                        ]}
+                      />
                       
                       {showCustomInput && (
                         <div className="p-3 border border-border-custom/80 rounded-xl bg-slate-50/55 dark:bg-zinc-900/55 space-y-3">
@@ -611,33 +629,35 @@ export default function InvoicingPage() {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {/* Faktur Penjualan Button */}
-                    <button
+                    <Button
+                      type="button"
+                      variant="outline"
                       onClick={handlePrintFaktur}
-                      className="p-5 border border-border-custom rounded-2xl bg-card-bg hover:border-zinc-400 dark:hover:border-zinc-750 text-left transition-all group flex flex-col justify-between h-32 cursor-pointer shadow-sm"
+                      className="p-5 rounded-2xl text-left group flex flex-col items-start justify-between h-32 shadow-sm"
                     >
-                      <div className="w-9 h-9 border border-border-custom rounded-xl bg-slate-50 dark:bg-zinc-900 flex items-center justify-center text-foreground group-hover:scale-105 transition-transform">
+                      <div className="w-9 h-9 border border-border rounded-xl bg-muted/40 flex items-center justify-center text-foreground group-hover:scale-105 transition-transform">
                         <Printer className="w-4 h-4" />
                       </div>
                       <div>
                         <h4 className="text-xs font-bold text-foreground">{t.invoicing.printFaktur}</h4>
-                        <p className="text-[10px] text-slate-400 mt-0.5 font-medium">{t.sales.printFaktur}</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5 font-medium">{t.sales.printFaktur}</p>
                       </div>
-                    </button>
+                    </Button>
 
-                    {/* Surat Jalan Button */}
-                    <button
+                    <Button
+                      type="button"
+                      variant="outline"
                       onClick={handlePrintSjTt}
-                      className="p-5 border border-border-custom rounded-2xl bg-card-bg hover:border-zinc-400 dark:hover:border-zinc-750 text-left transition-all group flex flex-col justify-between h-32 cursor-pointer shadow-sm"
+                      className="p-5 rounded-2xl text-left group flex flex-col items-start justify-between h-32 shadow-sm"
                     >
-                      <div className="w-9 h-9 border border-border-custom rounded-xl bg-slate-50 dark:bg-zinc-900 flex items-center justify-center text-blue-500 group-hover:scale-105 transition-transform">
+                      <div className="w-9 h-9 border border-border rounded-xl bg-muted/40 flex items-center justify-center text-blue-500 group-hover:scale-105 transition-transform">
                         <FileText className="w-4 h-4" />
                       </div>
                       <div>
                         <h4 className="text-xs font-bold text-foreground">{t.invoicing.printSuratJalan}</h4>
-                        <p className="text-[10px] text-slate-400 mt-0.5 font-medium font-sans">{t.sales.printSJ}</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5 font-medium font-sans">{t.sales.printSJ}</p>
                       </div>
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
@@ -662,27 +682,27 @@ export default function InvoicingPage() {
                   </div>
 
                   {/* Items list */}
-                  <div className="border border-border-custom rounded-xl overflow-hidden mt-4">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead>
-                        <tr className="text-slate-450 uppercase tracking-wider font-semibold border-b border-border-custom bg-slate-50 dark:bg-zinc-900/50">
-                          <th className="py-2 px-3">{t.products.productCode}</th>
-                          <th className="py-2 px-3">{t.products.productName}</th>
-                          <th className="py-2 px-3 text-right">{t.sales.qtyKg}</th>
-                          <th className="py-2 px-3 text-right">{t.sales.priceExc}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border-custom text-foreground font-medium">
+                  <div className="border border-border rounded-xl overflow-hidden mt-4">
+                    <Table className="text-xs">
+                      <TableHeader>
+                        <TableRow className="text-muted-foreground uppercase tracking-wider font-semibold bg-muted/40 hover:bg-muted/40">
+                          <TableHead className="h-9 px-3">{t.products.productCode}</TableHead>
+                          <TableHead className="h-9 px-3">{t.products.productName}</TableHead>
+                          <TableHead className="h-9 px-3 text-right">{t.sales.qtyKg}</TableHead>
+                          <TableHead className="h-9 px-3 text-right">{t.sales.priceExc}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="text-foreground font-medium">
                         {matchingInvoiceItems.map((item, idx) => (
-                          <tr key={idx}>
-                            <td className="py-2.5 px-3 font-mono text-zinc-500">{item.kode_barang}</td>
-                            <td className="py-2.5 px-3 font-semibold">{item.barang}</td>
-                            <td className="py-2.5 px-3 text-right font-mono">{item.qty_kg?.toLocaleString("id-ID")} kg</td>
-                            <td className="py-2.5 px-3 text-right font-mono">{formatCurrency(item.harga_exc || 0)}</td>
-                          </tr>
+                          <TableRow key={idx}>
+                            <TableCell className="py-2.5 px-3 font-mono text-muted-foreground">{item.kode_barang}</TableCell>
+                            <TableCell className="py-2.5 px-3 font-semibold">{item.barang}</TableCell>
+                            <TableCell className="py-2.5 px-3 text-right font-mono">{item.qty_kg?.toLocaleString("id-ID")} kg</TableCell>
+                            <TableCell className="py-2.5 px-3 text-right font-mono">{formatCurrency(item.harga_exc || 0)}</TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
 
                   <div className="pt-3 border-t border-border-custom flex items-center justify-between text-xs font-bold">
@@ -704,19 +724,20 @@ export default function InvoicingPage() {
                 <div className="border border-border-custom bg-card-bg p-6 rounded-2xl shadow-sm space-y-4">
                   <h3 className="font-bold text-sm text-foreground">{t.invoicing.actions}</h3>
                   <div className="grid grid-cols-1 gap-4">
-                    {/* Print Purchase Order Button */}
-                    <button
+                    <Button
+                      type="button"
+                      variant="outline"
                       onClick={handlePrintPo}
-                      className="p-5 border border-border-custom rounded-2xl bg-card-bg hover:border-zinc-400 dark:hover:border-zinc-750 text-left transition-all group flex flex-col justify-between h-32 cursor-pointer shadow-sm"
+                      className="p-5 rounded-2xl text-left group flex flex-col items-start justify-between h-32 shadow-sm"
                     >
-                      <div className="w-9 h-9 border border-border-custom rounded-xl bg-slate-50 dark:bg-zinc-900 flex items-center justify-center text-foreground group-hover:scale-105 transition-transform">
+                      <div className="w-9 h-9 border border-border rounded-xl bg-muted/40 flex items-center justify-center text-foreground group-hover:scale-105 transition-transform">
                         <Printer className="w-4 h-4" />
                       </div>
                       <div>
                         <h4 className="text-xs font-bold text-foreground">{t.invoicing.printPurchaseOrder}</h4>
-                        <p className="text-[10px] text-slate-400 mt-0.5 font-medium">{t.purchases.title}</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5 font-medium">{t.purchases.title}</p>
                       </div>
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
@@ -741,33 +762,33 @@ export default function InvoicingPage() {
                   </div>
 
                   {/* Items list */}
-                  <div className="border border-border-custom rounded-xl overflow-hidden mt-4">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead>
-                        <tr className="text-slate-450 uppercase tracking-wider font-semibold border-b border-border-custom bg-slate-50 dark:bg-zinc-900/50">
-                          <th className="py-2 px-3">{t.products.productCode}</th>
-                          <th className="py-2 px-3">{t.products.productName}</th>
-                          <th className="py-2 px-3 text-right">{t.purchases.qtyKg}</th>
-                          <th className="py-2 px-3 text-right">{t.purchases.unitPrice}</th>
-                          <th className="py-2 px-3 text-right">{t.purchases.totalAmount}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border-custom text-foreground font-medium">
+                  <div className="border border-border rounded-xl overflow-hidden mt-4">
+                    <Table className="text-xs">
+                      <TableHeader>
+                        <TableRow className="text-muted-foreground uppercase tracking-wider font-semibold bg-muted/40 hover:bg-muted/40">
+                          <TableHead className="h-9 px-3">{t.products.productCode}</TableHead>
+                          <TableHead className="h-9 px-3">{t.products.productName}</TableHead>
+                          <TableHead className="h-9 px-3 text-right">{t.purchases.qtyKg}</TableHead>
+                          <TableHead className="h-9 px-3 text-right">{t.purchases.unitPrice}</TableHead>
+                          <TableHead className="h-9 px-3 text-right">{t.purchases.totalAmount}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="text-foreground font-medium">
                         {matchingPoItems.map((item, idx) => {
                           const unitPrice = selectedPoTab === "pt" ? (item.dpp || 0) : (item.harga || 0);
                           const rowTotal = (item.qty_kg || 0) * unitPrice;
                           return (
-                            <tr key={idx}>
-                              <td className="py-2.5 px-3 font-mono text-zinc-500">{item.kode_barang}</td>
-                              <td className="py-2.5 px-3 font-semibold">{item.barang}</td>
-                              <td className="py-2.5 px-3 text-right font-mono">{item.qty_kg?.toLocaleString("id-ID")} kg</td>
-                              <td className="py-2.5 px-3 text-right font-mono">{formatCurrency(unitPrice)}</td>
-                              <td className="py-2.5 px-3 text-right font-mono">{formatCurrency(rowTotal)}</td>
-                            </tr>
+                            <TableRow key={idx}>
+                              <TableCell className="py-2.5 px-3 font-mono text-muted-foreground">{item.kode_barang}</TableCell>
+                              <TableCell className="py-2.5 px-3 font-semibold">{item.barang}</TableCell>
+                              <TableCell className="py-2.5 px-3 text-right font-mono">{item.qty_kg?.toLocaleString("id-ID")} kg</TableCell>
+                              <TableCell className="py-2.5 px-3 text-right font-mono">{formatCurrency(unitPrice)}</TableCell>
+                              <TableCell className="py-2.5 px-3 text-right font-mono">{formatCurrency(rowTotal)}</TableCell>
+                            </TableRow>
                           );
                         })}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
 
                   {/* Calculations breakdown block */}

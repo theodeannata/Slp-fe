@@ -7,21 +7,20 @@ import { useTranslation } from "@/lib/i18n";
 import { Table } from "@/components/Table";
 import { Modal } from "@/components/Modal";
 import { useForm } from "react-hook-form";
-import {
-  Plus,
-  Edit2,
-  Trash2,
-  AlertCircle,
-  CheckCircle2,
-  Loader2,
-  UserPlus,
-} from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Switch } from "@/components/ui/switch";
+import {
+  ConfirmDialog,
+  FeedbackAlerts,
+  FormFooter,
+  PageHeader,
+  RowActions,
+} from "@/components/shared";
 
 export default function CustomersPage() {
   const { t } = useTranslation();
@@ -196,37 +195,18 @@ export default function CustomersPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Title Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {t.customers.title}
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {t.customers.subtitle}
-          </p>
-        </div>
+      <PageHeader
+        title={t.customers.title}
+        subtitle={t.customers.subtitle}
+        actions={
+          <Button onClick={openAddModal} className="gap-2">
+            <UserPlus className="w-4 h-4" />
+            <span>{t.customers.addNew}</span>
+          </Button>
+        }
+      />
 
-        <Button onClick={openAddModal} className="gap-2">
-          <UserPlus className="w-4 h-4" />
-          <span>{t.customers.addNew}</span>
-        </Button>
-      </div>
-
-      {/* Message Notifications */}
-      {error && (
-        <Alert variant="destructive" className="py-2.5">
-          <AlertCircle className="w-4 h-4" />
-          <AlertDescription className="text-xs">{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {success && (
-        <Alert className="py-2.5 border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 className="w-4 h-4" />
-          <AlertDescription className="text-xs">{success}</AlertDescription>
-        </Alert>
-      )}
+      <FeedbackAlerts error={error} success={success} />
 
       {/* Main Datatable */}
       <Table
@@ -240,30 +220,13 @@ export default function CustomersPage() {
           (item.city ? item.city.toLowerCase().includes(query.toLowerCase()) : false)
         }
         actions={(item) => (
-          <div className="flex items-center justify-end gap-1.5">
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={() => openEditModal(item)}
-              title={t.common.edit}
-            >
-              <Edit2 className="w-3.5 h-3.5" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={() => handleDeleteClick(item)}
-              disabled={role === "admin"}
-              className={
-                role === "admin"
-                  ? "opacity-30 cursor-not-allowed"
-                  : "hover:text-destructive hover:bg-destructive/10"
-              }
-              title={t.common.delete}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </Button>
-          </div>
+          <RowActions
+            onEdit={() => openEditModal(item)}
+            onDelete={() => handleDeleteClick(item)}
+            deleteDisabled={role === "admin"}
+            editTitle={t.common.edit}
+            deleteTitle={t.common.delete}
+          />
         )}
       />
 
@@ -329,11 +292,10 @@ export default function CustomersPage() {
             <Label className="text-xs font-semibold text-muted-foreground">
               {t.customers.address}
             </Label>
-            <textarea
+            <Textarea
               placeholder="e.g. Jakarta Barat"
               {...register("address")}
               rows={2}
-              className="flex min-h-[60px] w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
             />
           </div>
 
@@ -355,87 +317,37 @@ export default function CustomersPage() {
             </div>
           )}
 
-          <div className="pt-4 flex items-center justify-end gap-2 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setModalOpen(false)}
-            >
-              {t.common.cancel}
-            </Button>
-            <Button
-              type="submit"
-              disabled={actionLoading}
-              className="gap-1.5"
-            >
-              {actionLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>{selectedCust ? t.common.save : t.common.add}</span>
-            </Button>
-          </div>
+          <FormFooter
+            onCancel={() => setModalOpen(false)}
+            submitLabel={selectedCust ? t.common.save : t.common.add}
+            cancelLabel={t.common.cancel}
+            loading={actionLoading}
+          />
         </form>
       </Modal>
 
-      {/* Delete Confirmation Modal */}
-      <Modal
-        isOpen={!!deleteConfirmCust}
-        onClose={cancelDelete}
+      <ConfirmDialog
+        open={!!deleteConfirmCust}
+        onOpenChange={(open) => !open && cancelDelete()}
         title={t.common.confirmDeleteTitle}
-        maxWidth="sm:max-w-md"
-      >
-        <div className="space-y-4 font-sans">
-          <Alert variant="destructive">
-            <AlertCircle className="w-4 h-4" />
-            <AlertDescription className="text-xs leading-relaxed">
-              {t.customers.confirmDelete} <span className="font-bold">{deleteConfirmCust?.customer}</span> (ID: <span className="font-mono font-semibold">{deleteConfirmCust?.customer_id}</span>)? {t.common.cannotUndo}
-            </AlertDescription>
-          </Alert>
-
-          <div className="border border-border rounded-xl p-4 bg-muted/20 space-y-2 text-xs">
-            <div className="grid grid-cols-[100px_1fr]">
-              <span className="text-muted-foreground font-semibold">{t.customers.customerId}:</span>
-              <span className="font-bold font-mono text-foreground">{deleteConfirmCust?.customer_id}</span>
-            </div>
-            <div className="grid grid-cols-[100px_1fr]">
-              <span className="text-muted-foreground font-semibold">{t.customers.customerName}:</span>
-              <span className="font-bold text-foreground">{deleteConfirmCust?.customer}</span>
-            </div>
-            <div className="grid grid-cols-[100px_1fr]">
-              <span className="text-muted-foreground font-semibold">{t.customers.npwpKtp}:</span>
-              <span className="text-foreground">{deleteConfirmCust?.npwp_ktp || "-"}</span>
-            </div>
-            <div className="grid grid-cols-[100px_1fr]">
-              <span className="text-muted-foreground font-semibold">{t.customers.city}:</span>
-              <span className="text-foreground">{deleteConfirmCust?.city || "-"}</span>
-            </div>
-            <div className="grid grid-cols-[100px_1fr]">
-              <span className="text-muted-foreground font-semibold">{t.customers.address}:</span>
-              <span className="text-foreground truncate block" title={deleteConfirmCust?.address || ""}>
-                {deleteConfirmCust?.address || "-"}
-              </span>
-            </div>
-          </div>
-
-          <div className="pt-4 flex items-center justify-end gap-2 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={cancelDelete}
-            >
-              {t.common.cancel}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={confirmDelete}
-              disabled={isLoading}
-              className="gap-1.5"
-            >
-              {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>{t.common.delete}</span>
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        description={
+          <>
+            {t.customers.confirmDelete} <span className="font-bold">{deleteConfirmCust?.customer}</span> (ID:{" "}
+            <span className="font-mono font-semibold">{deleteConfirmCust?.customer_id}</span>)? {t.common.cannotUndo}
+          </>
+        }
+        details={[
+          { label: t.customers.customerId, value: <span className="font-bold font-mono">{deleteConfirmCust?.customer_id}</span> },
+          { label: t.customers.customerName, value: <span className="font-bold">{deleteConfirmCust?.customer}</span> },
+          { label: t.customers.npwpKtp, value: deleteConfirmCust?.npwp_ktp || "-" },
+          { label: t.customers.city, value: deleteConfirmCust?.city || "-" },
+          { label: t.customers.address, value: deleteConfirmCust?.address || "-" },
+        ]}
+        confirmLabel={t.common.delete}
+        cancelLabel={t.common.cancel}
+        onConfirm={confirmDelete}
+        loading={isLoading}
+      />
     </div>
   );
 }

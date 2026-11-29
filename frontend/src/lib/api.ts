@@ -1,5 +1,5 @@
 import { supabase } from "./supabaseClient";
-import { useAppStore, Customer, Product, Sale, Purchase, Payment, Vendor } from "./store";
+import { useAppStore, Customer, Product, Sale, Purchase, Vendor } from "./store";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
@@ -491,16 +491,6 @@ async function mockHandler(endpoint: string, options: RequestInit = {}) {
     }
   }
 
-  // Payments
-  if (endpoint.startsWith("/api/v1/payments")) {
-    if (method === "GET") return store.payments;
-    if (method === "POST") {
-      const body = JSON.parse(options.body as string) as Payment;
-      store.addPayment(body);
-      return body;
-    }
-  }
-
   // Users
   if (endpoint.startsWith("/api/v1/users")) {
     const idParam = endpoint.replace("/api/v1/users", "").replace(/^\//, "");
@@ -639,14 +629,6 @@ export const api = {
     deleteNonPT: (code: string) =>
       fetchFromBackend(`/api/v1/purchases/non-pt/${encodeURIComponent(code)}`, {
         method: "DELETE",
-      }),
-  },
-  payments: {
-    list: () => fetchFromBackend("/api/v1/payments?limit=10000"),
-    create: (data: Payment) =>
-      fetchFromBackend("/api/v1/payments", {
-        method: "POST",
-        body: JSON.stringify(data),
       }),
   },
   goodsReceiveNotes: {

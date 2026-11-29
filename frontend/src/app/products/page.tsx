@@ -7,19 +7,17 @@ import { useTranslation } from "@/lib/i18n";
 import { Table } from "@/components/Table";
 import { Modal } from "@/components/Modal";
 import { useForm } from "react-hook-form";
-import {
-  Plus,
-  Edit2,
-  Trash2,
-  AlertCircle,
-  CheckCircle2,
-  Loader2,
-  PackagePlus,
-} from "lucide-react";
+import { PackagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  ConfirmDialog,
+  FeedbackAlerts,
+  FormFooter,
+  PageHeader,
+  RowActions,
+} from "@/components/shared";
 
 export default function ProductsPage() {
   const { t } = useTranslation();
@@ -32,10 +30,11 @@ export default function ProductsPage() {
   // Modal states
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedProd, setSelectedProd] = useState<Product | null>(null);
+  const [deleteProd, setDeleteProd] = useState<Product | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
   // Form setup
-  const { register, handleSubmit, reset, setValue } = useForm<Product>();
+  const { register, handleSubmit, reset } = useForm<Product>();
 
   const loadData = async () => {
     setIsLoading(true);
@@ -81,8 +80,8 @@ export default function ProductsPage() {
     setModalOpen(true);
   };
 
-  const handleDelete = async (code: string) => {
-    if (!confirm(`${t.products.confirmDelete} (${code})?`)) return;
+  const confirmDelete = async () => {
+    if (!deleteProd) return;
     setError(null);
     setSuccess(null);
     try {
@@ -90,8 +89,9 @@ export default function ProductsPage() {
         throw new Error("Access Denied: Only Master role accounts can delete products.");
       }
       setIsLoading(true);
-      await api.products.delete(code);
+      await api.products.delete(deleteProd.kode_product);
       setSuccess(t.products.deletedSuccess);
+      setDeleteProd(null);
       loadData();
     } catch (err: any) {
       setError(err.message || "Delete failed.");
@@ -160,37 +160,18 @@ export default function ProductsPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Title Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {t.products.title}
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {t.products.subtitle}
-          </p>
-        </div>
+      <PageHeader
+        title={t.products.title}
+        subtitle={t.products.subtitle}
+        actions={
+          <Button onClick={openAddModal} className="gap-2">
+            <PackagePlus className="w-4 h-4" />
+            <span>{t.products.addNew}</span>
+          </Button>
+        }
+      />
 
-        <Button onClick={openAddModal} className="gap-2">
-          <PackagePlus className="w-4 h-4" />
-          <span>{t.products.addNew}</span>
-        </Button>
-      </div>
-
-      {/* Messages */}
-      {error && (
-        <Alert variant="destructive" className="py-2.5">
-          <AlertCircle className="w-4 h-4" />
-          <AlertDescription className="text-xs">{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {success && (
-        <Alert className="py-2.5 border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 className="w-4 h-4" />
-          <AlertDescription className="text-xs">{success}</AlertDescription>
-        </Alert>
-      )}
+      <FeedbackAlerts error={error} success={success} />
 
       {/* Main Datatable */}
       <Table
@@ -203,30 +184,13 @@ export default function ProductsPage() {
           item.kode_product.toLowerCase().includes(query.toLowerCase())
         }
         actions={(item) => (
-          <div className="flex items-center justify-end gap-1.5">
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={() => openEditModal(item)}
-              title={t.products.editProduct}
-            >
-              <Edit2 className="w-3.5 h-3.5" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={() => handleDelete(item.kode_product)}
-              disabled={role === "admin"}
-              className={
-                role === "admin"
-                  ? "opacity-30 cursor-not-allowed"
-                  : "hover:text-destructive hover:bg-destructive/10"
-              }
-              title={t.common.delete}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </Button>
-          </div>
+          <RowActions
+            onEdit={() => openEditModal(item)}
+            onDelete={() => setDeleteProd(item)}
+            deleteDisabled={role === "admin"}
+            editTitle={t.products.editProduct}
+            deleteTitle={t.common.delete}
+          />
         )}
       />
 
@@ -292,25 +256,25 @@ export default function ProductsPage() {
             </div>
           </div>
 
-          <div className="pt-4 flex items-center justify-end gap-2 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setModalOpen(false)}
-            >
-              {t.common.cancel}
-            </Button>
-            <Button
-              type="submit"
-              disabled={actionLoading}
-              className="gap-1.5"
-            >
-              {actionLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>{selectedProd ? t.products.editProduct : t.products.addNew}</span>
-            </Button>
-          </div>
+          <FormFooter
+            onCancel={() => setModalOpen(false)}
+            submitLabel={selectedProd ? t.products.editProduct : t.products.addNew}
+            cancelLabel={t.common.cancel}
+            loading={actionLoading}
+          />
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={!!deleteProd}
+        onOpenChange={(open) => !open && setDeleteProd(null)}
+        title={t.common.confirmDeleteTitle}
+        description={`${t.products.confirmDelete} (${deleteProd?.kode_product})? ${t.common.cannotUndo}`}
+        confirmLabel={t.common.delete}
+        cancelLabel={t.common.cancel}
+        onConfirm={confirmDelete}
+        loading={isLoading}
+      />
     </div>
   );
 }

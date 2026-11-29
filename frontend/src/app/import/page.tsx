@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useAppStore, Customer, Product, Sale, Purchase, Payment } from "@/lib/store";
+import { useAppStore, Customer, Product, Sale, Purchase } from "@/lib/store";
 import { api } from "@/lib/api";
 import { useTranslation } from "@/lib/i18n";
 import {
@@ -9,18 +9,25 @@ import {
   FileSpreadsheet,
   Grid,
   CheckCircle2,
-  AlertCircle,
   Loader2,
-  ArrowRight,
   Database,
   Plus,
   Trash2,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table";
+import { FeedbackAlerts, PageHeader, SimpleSelect } from "@/components/shared";
 
 interface ParsedData {
   customers: Customer[];
@@ -28,12 +35,11 @@ interface ParsedData {
   sales: Sale[];
   purchasesPT: Purchase[];
   purchasesNonPT: Purchase[];
-  payments: Payment[];
 }
 
 export default function ImportPage() {
   const { t } = useTranslation();
-  const { isMockMode, customers, products, sales, addCustomer, addProduct, addSale, addPurchasePT, addPurchaseNonPT, addPayment } = useAppStore();
+  const { isMockMode, customers, products, sales, addCustomer, addProduct, addSale, addPurchasePT, addPurchaseNonPT } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<"file" | "manual">("file");
   const [selectedSheetType, setSelectedSheetType] = useState<keyof ParsedData>("sales");
@@ -221,17 +227,6 @@ export default function ImportPage() {
               coa_halal: row.coa_halal || "Y",
             };
             addPurchaseNonPT(p);
-          } else if (selectedSheetType === "payments") {
-            const pay: Payment = {
-              id: row.id || `PAY-${Math.random()}`,
-              tgl_bayar: row.tgl_bayar || "",
-              nilai_transfer: Number(row.nilai_transfer) || 0,
-              no_invoice: row.no_invoice || "",
-              customer: row.customer || "",
-              nilai_bayar_invoice: Number(row.nilai_bayar_invoice) || 0,
-              note: row.note || "",
-            };
-            addPayment(pay);
           }
           importCount++;
         });
@@ -249,8 +244,6 @@ export default function ImportPage() {
             await api.purchases.createPT(row);
           } else if (selectedSheetType === "purchasesNonPT") {
             await api.purchases.createNonPT(row);
-          } else if (selectedSheetType === "payments") {
-            await api.payments.create(row);
           }
           importCount++;
         }
@@ -382,21 +375,17 @@ export default function ImportPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto font-sans">
-      {/* Title Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-custom pb-5">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t.import.title}</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {t.import.subtitle}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 text-[11px] font-semibold">
-          <span className="px-2.5 py-1 rounded-md border border-border-custom bg-card-bg text-foreground flex items-center gap-1.5 shadow-sm">
+      <PageHeader
+        bordered
+        title={t.import.title}
+        subtitle={t.import.subtitle}
+        actions={
+          <span className="px-2.5 py-1 rounded-md border border-border bg-card text-foreground text-[11px] font-semibold flex items-center gap-1.5 shadow-sm">
             <span className={`w-1.5 h-1.5 rounded-full ${isMockMode ? "bg-amber-500" : "bg-emerald-500"}`} />
             {isMockMode ? "Mock Mode Active" : "Real Database Connection"}
           </span>
-        </div>
-      </div>
+        }
+      />
 
       {/* Tabs Switcher */}
       <Tabs value={activeTab} onValueChange={(val) => { setActiveTab(val as "file" | "manual"); setError(null); setSuccess(null); }}>
@@ -412,43 +401,30 @@ export default function ImportPage() {
         </TabsList>
       </Tabs>
 
-      {/* Notifications */}
-      {error && (
-        <Alert variant="destructive">
-          <AlertCircle className="w-4 h-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {success && (
-        <Alert className="border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <AlertDescription>{success}</AlertDescription>
-        </Alert>
-      )}
+      <FeedbackAlerts error={error} success={success} />
 
       {/* Tab 1: Upload Excel File */}
       {activeTab === "file" && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Control panel */}
-            <div className="border border-border-custom bg-card-bg p-6 rounded-2xl shadow-sm space-y-4">
+            <div className="border border-border bg-card p-6 rounded-2xl shadow-sm space-y-4">
               <h3 className="font-bold text-sm text-foreground">{t.import.selectDataType}</h3>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-500">{t.import.selectDataType}</label>
-                <select
+                <Label className="text-xs font-semibold text-muted-foreground">{t.import.selectDataType}</Label>
+                <SimpleSelect
                   value={selectedSheetType}
-                  onChange={(e) => handleSheetTypeChange(e.target.value as keyof ParsedData)}
-                  className="w-full px-3 py-2 border border-border-custom rounded-xl bg-card-bg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/20"
-                >
-                  <option value="sales">{t.sales.title} (penjualan)</option>
-                  <option value="customers">{t.customers.title} (customers)</option>
-                  <option value="products">{t.products.title} (products)</option>
-                  <option value="purchasesPT">{t.purchases.ptTab} (pembelian)</option>
-                  <option value="purchasesNonPT">{t.purchases.nonPtTab} (beli_non_pt)</option>
-                  <option value="payments">{t.payments.title} (pembayaran_terpisah)</option>
-                </select>
+                  onValueChange={(val) => handleSheetTypeChange(val as keyof ParsedData)}
+                  className="text-xs font-medium"
+                  options={[
+                    { value: "sales", label: `${t.sales.title} (penjualan)` },
+                    { value: "customers", label: `${t.customers.title} (customers)` },
+                    { value: "products", label: `${t.products.title} (products)` },
+                    { value: "purchasesPT", label: `${t.purchases.ptTab} (pembelian)` },
+                    { value: "purchasesNonPT", label: `${t.purchases.nonPtTab} (beli_non_pt)` },
+                  ]}
+                />
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-border-custom text-[11px] leading-relaxed text-slate-500">
@@ -509,29 +485,29 @@ export default function ImportPage() {
                 </Button>
               </div>
 
-              <div className="overflow-x-auto max-h-[300px]">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="text-slate-450 uppercase tracking-wider font-semibold border-b border-border-custom bg-slate-50 dark:bg-zinc-900/50">
+              <div className="max-h-[300px] overflow-y-auto">
+                <Table className="text-xs">
+                  <TableHeader>
+                    <TableRow className="text-muted-foreground uppercase tracking-wider font-semibold bg-muted/40 hover:bg-muted/40">
                       {Object.keys(previewRows[0] || {}).slice(0, 8).map((key) => (
-                        <th key={key} className="py-2 px-3 border border-border-custom">{key}</th>
+                        <TableHead key={key} className="h-9 px-3 border border-border">{key}</TableHead>
                       ))}
-                      {Object.keys(previewRows[0] || {}).length > 8 && <th className="py-2 px-3 border border-border-custom">...</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-custom text-foreground">
+                      {Object.keys(previewRows[0] || {}).length > 8 && <TableHead className="h-9 px-3 border border-border">...</TableHead>}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="text-foreground">
                     {previewRows.slice(0, 10).map((row, i) => (
-                      <tr key={i} className="hover:bg-slate-500/5">
+                      <TableRow key={i}>
                         {Object.values(row).slice(0, 8).map((val: any, j) => (
-                          <td key={j} className="py-2.5 px-3 border border-border-custom truncate max-w-[150px]" title={String(val)}>
+                          <TableCell key={j} className="py-2.5 px-3 border border-border truncate max-w-[150px]" title={String(val)}>
                             {String(val)}
-                          </td>
+                          </TableCell>
                         ))}
-                        {Object.keys(row).length > 8 && <td className="py-2.5 px-3 border border-border-custom text-slate-400">...</td>}
-                      </tr>
+                        {Object.keys(row).length > 8 && <TableCell className="py-2.5 px-3 border border-border text-muted-foreground">...</TableCell>}
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
 
               {previewRows.length > 10 && (
@@ -576,124 +552,122 @@ export default function ImportPage() {
               </div>
             </div>
 
-            <table className="w-full text-left text-xs border-collapse min-w-[1200px]">
-              <thead>
-                <tr className="text-slate-450 uppercase tracking-wider font-semibold border-b border-border-custom">
-                  <th className="py-2.5 px-2">Unique Code</th>
-                  <th className="py-2.5 px-2">SJ Invoice</th>
-                  <th className="py-2.5 px-2">Date</th>
-                  <th className="py-2.5 px-2 w-[180px]">Customer</th>
-                  <th className="py-2.5 px-2 w-[180px]">Product SKU</th>
-                  <th className="py-2.5 px-2">Qty (KG)</th>
-                  <th className="py-2.5 px-2">Price Exc.</th>
-                  <th className="py-2.5 px-2">Total (Inc.)</th>
-                  <th className="py-2.5 px-2 w-[50px]">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-custom text-foreground">
+            <Table className="text-xs min-w-[1200px]">
+              <TableHeader>
+                <TableRow className="text-muted-foreground uppercase tracking-wider font-semibold">
+                  <TableHead className="h-9 px-2">Unique Code</TableHead>
+                  <TableHead className="h-9 px-2">SJ Invoice</TableHead>
+                  <TableHead className="h-9 px-2">Date</TableHead>
+                  <TableHead className="h-9 px-2 w-[180px]">Customer</TableHead>
+                  <TableHead className="h-9 px-2 w-[180px]">Product SKU</TableHead>
+                  <TableHead className="h-9 px-2">Qty (KG)</TableHead>
+                  <TableHead className="h-9 px-2">Price Exc.</TableHead>
+                  <TableHead className="h-9 px-2">Total (Inc.)</TableHead>
+                  <TableHead className="h-9 px-2 w-[50px]">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="text-foreground">
                 {manualRows.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-slate-500/5">
-                    <td className="py-2 px-1">
-                      <input
+                  <TableRow key={idx}>
+                    <TableCell className="py-2 px-1">
+                      <Input
                         type="text"
                         required
                         value={row.kode_unik || ""}
                         onChange={(e) => handleManualRowChange(idx, "kode_unik", e.target.value)}
                         placeholder="e.g. SLP/INV/0126/0001-1"
-                        className="w-full px-2.5 py-1.5 border border-border-custom rounded-lg bg-card-bg text-xs"
+                        className="h-8 text-xs"
                       />
-                    </td>
-                    <td className="py-2 px-1">
-                      <input
+                    </TableCell>
+                    <TableCell className="py-2 px-1">
+                      <Input
                         type="text"
                         required
                         value={row.no_sj_inv || ""}
                         onChange={(e) => handleManualRowChange(idx, "no_sj_inv", e.target.value)}
                         placeholder="SLP/INV/0126/0001"
-                        className="w-full px-2.5 py-1.5 border border-border-custom rounded-lg bg-card-bg text-xs"
+                        className="h-8 text-xs"
                       />
-                    </td>
-                    <td className="py-2 px-1">
-                      <input
+                    </TableCell>
+                    <TableCell className="py-2 px-1">
+                      <Input
                         type="date"
                         required
                         value={row.tgl || ""}
                         onChange={(e) => handleManualRowChange(idx, "tgl", e.target.value)}
-                        className="w-full px-2.5 py-1.5 border border-border-custom rounded-lg bg-card-bg text-xs"
+                        className="h-8 text-xs"
                       />
-                    </td>
-                    <td className="py-2 px-1">
-                      <select
-                        required
+                    </TableCell>
+                    <TableCell className="py-2 px-1">
+                      <SimpleSelect
                         value={row.id || ""}
-                        onChange={(e) => handleManualRowChange(idx, "id", e.target.value)}
-                        className="w-full px-2.5 py-1.5 border border-border-custom rounded-lg bg-card-bg text-xs"
-                      >
-                        <option value="">-- Customer --</option>
-                        {customers.map((c) => (
-                          <option key={c.customer_id} value={c.customer_id}>
-                            {c.customer}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="py-2 px-1">
-                      <select
-                        required
+                        onValueChange={(val) => handleManualRowChange(idx, "id", val)}
+                        placeholder="-- Customer --"
+                        size="sm"
+                        className="h-8 text-xs"
+                        options={[
+                          { value: "", label: "-- Customer --", disabled: true },
+                          ...customers.map((c) => ({ value: c.customer_id, label: c.customer })),
+                        ]}
+                      />
+                    </TableCell>
+                    <TableCell className="py-2 px-1">
+                      <SimpleSelect
                         value={row.kode_barang || ""}
-                        onChange={(e) => handleManualRowChange(idx, "kode_barang", e.target.value)}
-                        className="w-full px-2.5 py-1.5 border border-border-custom rounded-lg bg-card-bg text-xs"
-                      >
-                        <option value="">-- Product --</option>
-                        {products.map((p) => (
-                          <option key={p.kode_product} value={p.kode_product}>
-                            {p.kode_product} — {p.nama_product}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="py-2 px-1">
-                      <input
+                        onValueChange={(val) => handleManualRowChange(idx, "kode_barang", val)}
+                        placeholder="-- Product --"
+                        size="sm"
+                        className="h-8 text-xs"
+                        options={[
+                          { value: "", label: "-- Product --", disabled: true },
+                          ...products.map((p) => ({ value: p.kode_product, label: `${p.kode_product} — ${p.nama_product}` })),
+                        ]}
+                      />
+                    </TableCell>
+                    <TableCell className="py-2 px-1">
+                      <Input
                         type="number"
                         step="0.01"
                         required
                         value={row.qty_kg || 0}
                         onChange={(e) => handleManualRowChange(idx, "qty_kg", Number(e.target.value))}
-                        className="w-full px-2.5 py-1.5 border border-border-custom rounded-lg bg-card-bg text-xs text-right"
+                        className="h-8 text-xs text-right"
                       />
-                    </td>
-                    <td className="py-2 px-1">
-                      <input
+                    </TableCell>
+                    <TableCell className="py-2 px-1">
+                      <Input
                         type="number"
                         step="0.01"
                         required
                         value={row.harga_exc || 0}
                         onChange={(e) => handleManualRowChange(idx, "harga_exc", Number(e.target.value))}
-                        className="w-full px-2.5 py-1.5 border border-border-custom rounded-lg bg-card-bg text-xs text-right"
+                        className="h-8 text-xs text-right"
                       />
-                    </td>
-                    <td className="py-2 px-2 font-bold text-right text-slate-800 dark:text-slate-200">
+                    </TableCell>
+                    <TableCell className="py-2 px-2 font-bold text-right">
                       {new Intl.NumberFormat("id-ID", {
                         style: "currency",
                         currency: "IDR",
                         maximumFractionDigits: 0,
                       }).format(row.total_include || 0)}
-                    </td>
-                    <td className="py-2 px-1 text-center">
-                      <button
+                    </TableCell>
+                    <TableCell className="py-2 px-1 text-center">
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="icon-sm"
                         onClick={() => deleteManualRow(idx)}
                         disabled={manualRows.length === 1}
-                        className="p-1.5 rounded-lg border border-border-custom hover:bg-red-50 text-slate-400 hover:text-accent-red cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                        className="hover:text-destructive hover:bg-destructive/10"
                         title="Delete Row"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </form>
       )}
