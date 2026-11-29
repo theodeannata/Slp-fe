@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Sidebar from "./Sidebar";
 import { Menu } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageToggle } from "./LanguageToggle";
 
@@ -32,7 +33,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
     setVendors,
     setProducts,
     setSales,
-    setPayments,
     setPurchasesPT,
     setPurchasesNonPT,
     isMockMode,
@@ -79,18 +79,17 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
     const fetchInitialData = async () => {
       try {
-        const [custs, vends, prods, salesList, paymentsList] = await Promise.all([
+        const salesYear = role === "admin" ? String(new Date().getFullYear()) : undefined;
+        const [custs, vends, prods, salesList] = await Promise.all([
           api.customers.list(),
           api.vendors.list(),
           api.products.list(),
-          api.sales.list(),
-          api.payments.list(),
+          api.sales.list(undefined, undefined, salesYear),
         ]);
         setCustomers(custs);
         setVendors(vends);
         setProducts(prods);
         setSales(salesList);
-        setPayments(paymentsList);
 
         if (role === "master" || role === "db_admin") {
           const [ptList, nonPtList] = await Promise.all([
@@ -106,7 +105,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     };
 
     fetchInitialData();
-  }, [user, isMockMode, role, mounted, setCustomers, setVendors, setProducts, setSales, setPayments, setPurchasesPT, setPurchasesNonPT]);
+  }, [user, isMockMode, role, mounted, setCustomers, setVendors, setProducts, setSales, setPurchasesPT, setPurchasesNonPT]);
 
   if (!mounted) {
     // Avoid hydration flashing
@@ -141,12 +140,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
               {/* Mobile Top Header */}
               <header className="flex md:hidden items-center justify-between px-6 py-4 bg-sidebar-bg border-b border-sidebar-border z-20">
                 <div className="flex items-center gap-3">
-                  <button
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
                     onClick={() => setMobileSidebarOpen(true)}
-                    className="p-1.5 rounded-lg border border-border-custom hover:bg-slate-105 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
                   >
                     <Menu className="w-5 h-5" />
-                  </button>
+                  </Button>
                   <div className="flex items-center gap-2 select-none">
                     <div className="w-8 h-8 rounded-lg bg-zinc-950 dark:bg-zinc-50 flex items-center justify-center text-zinc-50 dark:text-zinc-950 font-bold text-base border border-zinc-200 dark:border-zinc-800">
                       S

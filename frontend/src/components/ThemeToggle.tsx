@@ -2,7 +2,6 @@
 
 import { useAppStore } from "@/lib/store";
 import { Sun, Moon } from "lucide-react";
-import { motion } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
 

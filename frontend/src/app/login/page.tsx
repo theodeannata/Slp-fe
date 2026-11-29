@@ -4,11 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAppStore } from "@/lib/store";
 import { supabase, isSupabaseConfigured } from "@/lib/supabaseClient";
-import { Lock, Mail, AlertCircle, Shield, User } from "lucide-react";
+import { Lock, Mail, Shield, User } from "lucide-react";
 import { motion } from "framer-motion";
-import Link from "next/link";
 import { useTranslation } from "@/lib/i18n";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { FeedbackAlerts } from "@/components/shared";
 
 import {
   Card,
@@ -20,7 +20,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 
 export default function Login() {
@@ -160,12 +159,7 @@ export default function Login() {
                 </div>
               </div>
 
-              {error && (
-                <Alert variant="destructive" className="py-2.5">
-                  <AlertCircle className="w-4 h-4" />
-                  <AlertDescription className="text-xs">{error}</AlertDescription>
-                </Alert>
-              )}
+              <FeedbackAlerts error={error} />
 
               <Button
                 type="submit"

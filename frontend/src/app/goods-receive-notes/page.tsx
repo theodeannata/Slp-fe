@@ -9,20 +9,24 @@ import { useTranslation } from "@/lib/i18n";
 import { useForm } from "react-hook-form";
 import {
   Plus,
-  Loader2,
-  CheckCircle2,
   AlertCircle,
   Package,
-  Edit2,
-  Trash2,
   Calendar,
   Filter
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  ConfirmDialog,
+  FeedbackAlerts,
+  FormFooter,
+  PageHeader,
+  RowActions,
+  SimpleSelect,
+} from "@/components/shared";
 
 interface GRNFormInput {
   po_type: "pt" | "non-pt";
@@ -45,14 +49,23 @@ export default function GoodsReceiveNotesPage() {
     isMockMode,
   } = useAppStore();
 
+  const currentYear = String(new Date().getFullYear());
+  const isAdmin = role === "admin";
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const [selectedYear, setSelectedYear] = useState<string>("2024");
+  const [selectedYear, setSelectedYear] = useState<string>(isAdmin ? currentYear : "2024");
+
+  useEffect(() => {
+    if (isAdmin && selectedYear !== currentYear) {
+      setSelectedYear(currentYear);
+    }
+  }, [isAdmin, currentYear, selectedYear]);
 
   // Modal states
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedGrn, setSelectedGrn] = useState<GoodsReceiveNote | null>(null);
+  const [deleteGrn, setDeleteGrn] = useState<GoodsReceiveNote | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
   // Fetching POs for dropdown selection
@@ -60,7 +73,7 @@ export default function GoodsReceiveNotesPage() {
   const [poListNonPT, setPoListNonPT] = useState<Purchase[]>([]);
 
   // Form setup
-  const { register, handleSubmit, reset, watch } = useForm<GRNFormInput>({
+  const { register, handleSubmit, reset, watch, setValue } = useForm<GRNFormInput>({
     defaultValues: {
       po_type: "pt",
       parent_id: "",
@@ -71,6 +84,9 @@ export default function GoodsReceiveNotesPage() {
   });
 
   const watchedPoType = watch("po_type");
+  const watchedParentId = watch("parent_id");
+
+  const effectiveYear = isAdmin ? currentYear : selectedYear;
 
   const loadData = async () => {
     setIsLoading(true);
@@ -82,11 +98,11 @@ export default function GoodsReceiveNotesPage() {
         const grns = await api.goodsReceiveNotes.list();
         setGoodsReceiveNotes(grns);
 
-        const pts = await api.purchases.listPT(selectedYear);
+        const pts = await api.purchases.listPT(effectiveYear);
         setPurchasesPT(pts);
         setPoListPT(pts);
 
-        const nonPts = await api.purchases.listNonPT(selectedYear);
+        const nonPts = await api.purchases.listNonPT(effectiveYear);
         setPurchasesNonPT(nonPts);
         setPoListNonPT(nonPts);
       }
@@ -101,21 +117,21 @@ export default function GoodsReceiveNotesPage() {
   useEffect(() => {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMockMode, selectedYear]);
+  }, [isMockMode, effectiveYear, role]);
 
   // Sync mock data to dropdown states only in mock mode
   useEffect(() => {
     if (isMockMode) {
       let pts = purchasesPT;
       let nonPts = purchasesNonPT;
-      if (selectedYear) {
-        pts = purchasesPT.filter((p) => p.tgl_po && p.tgl_po.substring(0, 4) === selectedYear);
-        nonPts = purchasesNonPT.filter((p) => p.tgl_po && p.tgl_po.substring(0, 4) === selectedYear);
+      if (effectiveYear) {
+        pts = purchasesPT.filter((p) => p.tgl_po && p.tgl_po.substring(0, 4) === effectiveYear);
+        nonPts = purchasesNonPT.filter((p) => p.tgl_po && p.tgl_po.substring(0, 4) === effectiveYear);
       }
       setPoListPT(pts);
       setPoListNonPT(nonPts);
     }
-  }, [isMockMode, purchasesPT, purchasesNonPT, selectedYear]);
+  }, [isMockMode, purchasesPT, purchasesNonPT, effectiveYear]);
 
   const openAddModal = () => {
     setSelectedGrn(null);
@@ -143,8 +159,8 @@ export default function GoodsReceiveNotesPage() {
     setModalOpen(true);
   };
 
-  const handleDeleteGrn = async (grn: GoodsReceiveNote) => {
-    if (!confirm(`Are you sure you want to delete this receipt record of ${grn.qty_terima_kg} kg?`)) return;
+  const confirmDeleteGrn = async () => {
+    if (!deleteGrn) return;
     setError(null);
     setSuccess(null);
     setIsLoading(true);
@@ -153,11 +169,12 @@ export default function GoodsReceiveNotesPage() {
         throw new Error("Access Denied: Only Master / DB Admin accounts can delete Goods Receive Notes.");
       }
       if (isMockMode) {
-        useAppStore.getState().deleteGoodsReceiveNote(grn.id);
+        useAppStore.getState().deleteGoodsReceiveNote(deleteGrn.id);
       } else {
-        await api.goodsReceiveNotes.delete(grn.id);
+        await api.goodsReceiveNotes.delete(deleteGrn.id);
       }
       setSuccess("Goods Receive Note deleted successfully.");
+      setDeleteGrn(null);
       loadData();
     } catch (err: any) {
       setError(err.message || "Delete failed.");
@@ -286,7 +303,7 @@ export default function GoodsReceiveNotesPage() {
   ];
 
   const filteredGrns = [...goodsReceiveNotes]
-    .filter((grn) => !selectedYear || (grn.tgl_terima && grn.tgl_terima.substring(0, 4) === selectedYear))
+    .filter((grn) => !effectiveYear || (grn.tgl_terima && grn.tgl_terima.substring(0, 4) === effectiveYear))
     .sort((a, b) => {
       const dateA = a.tgl_terima || "";
       const dateB = b.tgl_terima || "";
@@ -295,33 +312,28 @@ export default function GoodsReceiveNotesPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Header section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-800 dark:text-slate-100 flex items-center gap-2">
+      <PageHeader
+        title={
+          <span className="flex items-center gap-2">
             <Package className="w-6 h-6 text-primary" />
             <span>{t.goodsReceiveNotes.title}</span>
-          </h1>
-          <p className="text-xs text-slate-555 mt-0.5">
-            {t.goodsReceiveNotes.subtitle}
-          </p>
-        </div>
-
-        <Button
-          onClick={openAddModal}
-          className="flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{t.goodsReceiveNotes.addNew}</span>
-        </Button>
-      </div>
+          </span>
+        }
+        subtitle={t.goodsReceiveNotes.subtitle}
+        actions={
+          <Button onClick={openAddModal} className="gap-2">
+            <Plus className="w-4 h-4" />
+            <span>{t.goodsReceiveNotes.addNew}</span>
+          </Button>
+        }
+      />
 
       {/* Filter by Year */}
       <div className="flex items-center gap-2">
         <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
         <span className="text-xs text-muted-foreground font-medium">{t.common.filter} Year:</span>
         <div className="flex items-center gap-1.5">
-          {["2022", "2023", "2024", "2025", "2026"].map((yr) => (
+          {(isAdmin ? [currentYear] : ["2022", "2023", "2024", "2025", "2026"]).map((yr) => (
             <Button
               key={yr}
               size="sm"
@@ -335,20 +347,7 @@ export default function GoodsReceiveNotesPage() {
         </div>
       </div>
 
-      {/* Messages */}
-      {error && (
-        <Alert variant="destructive">
-          <AlertCircle className="w-4 h-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {success && (
-        <Alert className="border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <AlertDescription>{success}</AlertDescription>
-        </Alert>
-      )}
+      <FeedbackAlerts error={error} success={success} />
 
       {/* Main Datatable */}
       <Table
@@ -364,24 +363,13 @@ export default function GoodsReceiveNotesPage() {
           (item.note ? item.note.toLowerCase().includes(query.toLowerCase()) : false)
         }
         actions={(item: GoodsReceiveNote) => (
-          <>
-            <button
-              onClick={() => openEditModal(item)}
-              className="p-1.5 rounded-lg border border-border-custom hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
-              title="Edit Goods Receipt Record"
-            >
-              <Edit2 className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => handleDeleteGrn(item)}
-              disabled={role === "admin"}
-              className={`p-1.5 rounded-lg border border-border-custom hover:bg-red-50 dark:hover:bg-red-950/20 text-slate-400 hover:text-accent-red transition-colors cursor-pointer
-                ${role === "admin" ? "opacity-30 cursor-not-allowed" : ""}`}
-              title={role === "admin" ? "Master / DB Admin Only feature" : "Delete Goods Receipt Record"}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          </>
+          <RowActions
+            onEdit={() => openEditModal(item)}
+            onDelete={() => setDeleteGrn(item)}
+            deleteDisabled={role === "admin"}
+            editTitle="Edit Goods Receipt Record"
+            deleteTitle={role === "admin" ? "Master / DB Admin Only feature" : "Delete Goods Receipt Record"}
+          />
         )}
       />
 
@@ -394,58 +382,55 @@ export default function GoodsReceiveNotesPage() {
       >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 font-sans">
           {/* PO Type selection */}
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-500">PO Category</label>
-            <div className="flex gap-4">
-              <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-350 cursor-pointer">
-                <input
-                  type="radio"
-                  value="pt"
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-muted-foreground">PO Category</Label>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                { value: "pt", label: "PT Purchases PO" },
+                { value: "non-pt", label: "Non-PT Purchases PO" },
+              ] as const).map((opt) => (
+                <Button
+                  key={opt.value}
+                  type="button"
+                  size="sm"
                   disabled={!!selectedGrn}
-                  {...register("po_type")}
-                  className="accent-primary"
-                />
-                <span>PT Purchases PO</span>
-              </label>
-              <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-350 cursor-pointer">
-                <input
-                  type="radio"
-                  value="non-pt"
-                  disabled={!!selectedGrn}
-                  {...register("po_type")}
-                  className="accent-primary"
-                />
-                <span>Non-PT Purchases PO</span>
-              </label>
+                  variant={watchedPoType === opt.value ? "default" : "outline"}
+                  onClick={() => setValue("po_type", opt.value)}
+                  className="text-xs font-semibold"
+                >
+                  {opt.label}
+                </Button>
+              ))}
             </div>
           </div>
 
           {/* Reference PO Item selection */}
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-500">Referenced PO Line Item</label>
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-muted-foreground">Referenced PO Line Item</Label>
             {selectedGrn ? (
-              <input
+              <Input
                 type="text"
                 disabled
-                className="w-full px-3 py-2 border border-border-custom rounded-xl bg-slate-100 dark:bg-zinc-800/80 cursor-not-allowed text-slate-700 dark:text-slate-350 text-xs font-mono font-semibold"
+                className="bg-muted font-mono text-xs font-semibold"
                 value={`${selectedGrn.pembelian_id || selectedGrn.beli_non_pt_id} - ${selectedGrn.kode_barang} (${selectedGrn.barang})`}
               />
             ) : (
-              <select
-                required
-                {...register("parent_id", { required: true })}
-                className="w-full px-3 py-2 border border-border-custom rounded-xl bg-card-bg text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
-              >
-                <option value="">-- Select PO Line Item --</option>
-                {sortedPOs.map((po) => (
-                  <option key={po.kode_unik} value={po.kode_unik}>
-                    {po.no_po} (Urut {po.no_urut}) — {po.kode_barang} ({po.barang})
-                  </option>
-                ))}
-              </select>
+              <SimpleSelect
+                value={watchedParentId || ""}
+                onValueChange={(val) => setValue("parent_id", val)}
+                placeholder="-- Select PO Line Item --"
+                className="text-xs font-semibold"
+                options={[
+                  { value: "", label: "-- Select PO Line Item --", disabled: true },
+                  ...sortedPOs.map((po) => ({
+                    value: po.kode_unik,
+                    label: `${po.no_po} (Urut ${po.no_urut}) — ${po.kode_barang} (${po.barang})`,
+                  })),
+                ]}
+              />
             )}
             {!selectedGrn && sortedPOs.length === 0 && (
-              <p className="text-[10px] text-accent-red font-medium leading-tight flex items-center gap-1 mt-1">
+              <p className="text-[10px] text-destructive font-medium leading-tight flex items-center gap-1 mt-1">
                 <AlertCircle className="w-3 h-3" />
                 <span>No purchase records found in database to log receipts against.</span>
               </p>
@@ -460,6 +445,8 @@ export default function GoodsReceiveNotesPage() {
                 id="tgl_terima"
                 type="date"
                 required
+                min={isAdmin ? `${currentYear}-01-01` : undefined}
+                max={isAdmin ? `${currentYear}-12-31` : undefined}
                 {...register("tgl_terima", { required: true })}
               />
             </div>
@@ -481,35 +468,34 @@ export default function GoodsReceiveNotesPage() {
           {/* Memo Remarks */}
           <div className="space-y-1.5">
             <Label htmlFor="note">Delivery Notes (Memo)</Label>
-            <textarea
+            <Textarea
               id="note"
               {...register("note")}
               rows={2}
               placeholder="e.g. Received partial delivery of 20 bags, good condition..."
-              className="w-full px-3 py-2 border border-input rounded-md bg-transparent text-xs focus:outline-none focus:ring-1 focus:ring-ring"
+              className="text-xs"
             />
           </div>
 
-          {/* Form Actions */}
-          <div className="pt-4 flex items-center justify-end gap-2 border-t border-border-custom">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={actionLoading || (!selectedGrn && sortedPOs.length === 0)}
-              className="flex items-center gap-1.5"
-            >
-              {actionLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>{selectedGrn ? "Update Receipt" : "Create Receipt"}</span>
-            </Button>
-          </div>
+          <FormFooter
+            onCancel={() => setModalOpen(false)}
+            submitLabel={selectedGrn ? "Update Receipt" : "Create Receipt"}
+            loading={actionLoading}
+            disabled={!selectedGrn && sortedPOs.length === 0}
+          />
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={!!deleteGrn}
+        onOpenChange={(open) => !open && setDeleteGrn(null)}
+        title={t.common.confirmDeleteTitle}
+        description={`Are you sure you want to delete this receipt record of ${deleteGrn?.qty_terima_kg} kg? ${t.common.cannotUndo}`}
+        confirmLabel={t.common.delete}
+        cancelLabel={t.common.cancel}
+        onConfirm={confirmDeleteGrn}
+        loading={isLoading}
+      />
     </div>
   );
 }

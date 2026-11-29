@@ -33,8 +33,6 @@ import {
   Minimize2,
   Calendar,
   Clock,
-  ArrowRight,
-  Coins,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -49,6 +47,15 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table";
+import { SimpleSelect } from "@/components/shared";
 
 // Dynamic stock calculation helper
 function calculateStock(
@@ -85,7 +92,6 @@ export default function Dashboard() {
     sales,
     customers,
     products,
-    payments,
     purchasesPT,
     purchasesNonPT,
     isMockMode,
@@ -373,15 +379,18 @@ export default function Dashboard() {
             <span className="text-[10px] text-slate-400 font-mono">
               User ID: {useAppStore.getState().user?.id || "N/A"}
             </span>
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 useAppStore.getState().logout();
                 router.push("/login");
               }}
-              className="mt-2 text-xs font-semibold text-slate-500 hover:text-foreground transition-colors cursor-pointer"
+              className="mt-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
             >
               Sign out / Log in as another user
-            </button>
+            </Button>
           </div>
         </motion.div>
       </div>
@@ -572,39 +581,39 @@ export default function Dashboard() {
               {/* Interactive Search, Sort, and Filtering Row */}
               <div className="flex flex-col sm:flex-row gap-2">
                 <div className="relative flex-1">
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                  <input
+                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input
                     type="text"
                     placeholder={t.dashboard.searchCustomerInvoice}
                     value={invoiceSearch}
                     onChange={(e) => setInvoiceSearch(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-border-custom bg-card-bg text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-zinc-405"
+                    className="pl-9 text-xs h-9"
                   />
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  {/* Sorting dropdown */}
-                  <select
+                  <SimpleSelect
                     value={customerSortBy}
-                    onChange={(e) => setCustomerSortBy(e.target.value as any)}
-                    className="px-2.5 py-2 border border-border-custom rounded-xl bg-card-bg text-foreground text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-zinc-405"
-                  >
-                    <option value="outstanding">{t.dashboard.sortByOutstanding}</option>
-                    <option value="name">{t.dashboard.sortByName}</option>
-                  </select>
+                    onValueChange={(val) => setCustomerSortBy(val as any)}
+                    size="sm"
+                    className="w-40 h-9 text-xs font-semibold"
+                    options={[
+                      { value: "outstanding", label: t.dashboard.sortByOutstanding },
+                      { value: "name", label: t.dashboard.sortByName },
+                    ]}
+                  />
 
-                  <div className="flex rounded-xl border border-border-custom bg-card-bg p-0.5 overflow-hidden">
+                  <div className="flex rounded-xl border border-border bg-card p-0.5 overflow-hidden">
                     {(["all", "overdue", "pending"] as const).map((mode) => (
-                      <button
+                      <Button
                         key={mode}
+                        type="button"
+                        size="sm"
+                        variant={invoiceFilter === mode ? "default" : "ghost"}
                         onClick={() => setInvoiceFilter(mode)}
-                        className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
-                          invoiceFilter === mode
-                            ? "bg-zinc-950 dark:bg-zinc-50 text-zinc-50 dark:text-zinc-900 shadow-sm"
-                            : "text-slate-400 hover:text-foreground"
-                        }`}
+                        className="h-7 px-3 rounded-lg text-xs font-semibold capitalize"
                       >
                         {mode === "all" ? t.dashboard.allInvoices : mode === "overdue" ? t.dashboard.overdueOnly : t.dashboard.pendingOnly}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
@@ -677,93 +686,74 @@ export default function Dashboard() {
 
                       {/* Nested Expanded Invoices List */}
                       {isExpanded && (
-                        <div className="border-t border-border-custom bg-slate-500/5 p-4 space-y-3">
-                          <div className="overflow-x-auto">
-                            <table className="w-full text-left text-xs border-collapse min-w-[600px]">
-                              <thead>
-                                <tr className="text-slate-400 font-semibold border-b border-border-custom uppercase tracking-wider text-[10px] pb-2">
-                                  <th className="py-2">{t.sales.invoiceNo}</th>
-                                  <th className="py-2">{t.sales.dueDate}</th>
-                                  <th className="py-2 text-center">{t.sales.paymentStatus}</th>
-                                  <th className="py-2 text-right">{t.sales.remainingAmount}</th>
-                                  <th className="py-2 text-center">{t.common.actions}</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-border-custom/50 text-foreground">
-                                {cust.invoices.map((inv) => {
-                                  const daysDiff = getDaysDiff(inv.jatuh_tempo);
-                                  const isOverdue = daysDiff > 0;
-                                  const pctPaid = inv.total_include > 0 ? (inv.terbayar / inv.total_include) * 100 : 0;
+                        <div className="border-t border-border bg-muted/20 p-4 space-y-3">
+                          <Table className="text-xs min-w-[600px]">
+                            <TableHeader>
+                              <TableRow className="text-muted-foreground font-semibold uppercase tracking-wider text-[10px]">
+                                <TableHead className="h-8 px-2">{t.sales.invoiceNo}</TableHead>
+                                <TableHead className="h-8 px-2">{t.sales.dueDate}</TableHead>
+                                <TableHead className="h-8 px-2 text-center">{t.sales.paymentStatus}</TableHead>
+                                <TableHead className="h-8 px-2 text-right">{t.sales.remainingAmount}</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody className="text-foreground">
+                              {cust.invoices.map((inv) => {
+                                const daysDiff = getDaysDiff(inv.jatuh_tempo);
+                                const isOverdue = daysDiff > 0;
+                                const pctPaid = inv.total_include > 0 ? (inv.terbayar / inv.total_include) * 100 : 0;
 
-                                  return (
-                                    <tr key={inv.kode_unik} className="hover:bg-slate-500/5 transition-colors">
-                                      {/* Invoice Details */}
-                                      <td className="py-2.5">
-                                        <div className="font-mono font-bold text-zinc-550 dark:text-zinc-400">{inv.no_sj_inv}</div>
-                                        <div className="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
-                                          <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
-                                          <span>{t.common.date}: {inv.tgl}</span>
+                                return (
+                                  <TableRow key={inv.kode_unik}>
+                                    <TableCell className="py-2.5 px-2">
+                                      <div className="font-mono font-bold text-muted-foreground">{inv.no_sj_inv}</div>
+                                      <div className="text-[10px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                                        <Calendar className="w-3 h-3 shrink-0" />
+                                        <span>{t.common.date}: {inv.tgl}</span>
+                                      </div>
+                                    </TableCell>
+
+                                    <TableCell className="py-2.5 px-2">
+                                      <div className="text-foreground">{inv.jatuh_tempo}</div>
+                                      <div className="mt-0.5 flex items-center gap-1">
+                                        <Clock className="w-3 h-3 text-muted-foreground shrink-0" />
+                                        {isOverdue ? (
+                                          <span className="text-[9px] font-bold text-rose-600 dark:text-rose-400">
+                                            {t.dashboard.overdue} ({daysDiff} {t.dashboard.days})
+                                          </span>
+                                        ) : (
+                                          <span className="text-[9px] font-medium text-muted-foreground">
+                                            {t.dashboard.dueIn} {Math.abs(daysDiff)} {t.dashboard.days}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </TableCell>
+
+                                    <TableCell className="py-2.5 px-4">
+                                      <div className="w-28 mx-auto space-y-1">
+                                        <div className="flex items-center justify-between text-[9px] font-bold text-muted-foreground">
+                                          <span>{pctPaid.toFixed(0)}% {t.sales.paid}</span>
+                                          <span>{formatCurrency(inv.terbayar)}</span>
                                         </div>
-                                      </td>
-
-                                      {/* Due Status */}
-                                      <td className="py-2.5">
-                                        <div className="text-foreground">{inv.jatuh_tempo}</div>
-                                        <div className="mt-0.5 flex items-center gap-1">
-                                          <Clock className="w-3 h-3 text-slate-400 shrink-0" />
-                                          {isOverdue ? (
-                                            <span className="text-[9px] font-bold text-rose-600 dark:text-rose-455">
-                                              {t.dashboard.overdue} ({daysDiff} {t.dashboard.days})
-                                            </span>
-                                          ) : (
-                                            <span className="text-[9px] font-medium text-slate-400">
-                                              {t.dashboard.dueIn} {Math.abs(daysDiff)} {t.dashboard.days}
-                                            </span>
-                                          )}
+                                        <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden shadow-inner">
+                                          <div
+                                            style={{ width: `${pctPaid}%` }}
+                                            className="bg-emerald-500 h-full rounded-full transition-all duration-300"
+                                          />
                                         </div>
-                                      </td>
+                                      </div>
+                                    </TableCell>
 
-                                      {/* Collection Ratio Progress Bar */}
-                                      <td className="py-2.5 px-4">
-                                        <div className="w-28 mx-auto space-y-1">
-                                          <div className="flex items-center justify-between text-[9px] font-bold text-slate-400">
-                                            <span>{pctPaid.toFixed(0)}% {t.sales.paid}</span>
-                                            <span>{formatCurrency(inv.terbayar)}</span>
-                                          </div>
-                                          <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-zinc-800 overflow-hidden shadow-inner">
-                                            <div
-                                              style={{ width: `${pctPaid}%` }}
-                                              className="bg-emerald-500 h-full rounded-full transition-all duration-300"
-                                            />
-                                          </div>
-                                        </div>
-                                      </td>
-
-                                      {/* Balance Due info */}
-                                      <td className="py-2.5 text-right font-medium">
-                                        <div className="font-bold text-rose-500">{formatCurrency(inv.sisa)}</div>
-                                        <div className="text-[9px] text-slate-400 mt-0.5">
-                                          {t.common.total}: {formatCurrency(inv.total_include)}
-                                        </div>
-                                      </td>
-
-                                      {/* Actions */}
-                                      <td className="py-2.5 text-center">
-                                        <Link
-                                          href={`/payments?invoice=${encodeURIComponent(inv.no_sj_inv)}`}
-                                          className="inline-flex items-center gap-1 px-2.5 py-1 border border-border-custom hover:border-zinc-400 rounded-lg text-[10px] font-semibold hover:bg-slate-100 dark:hover:bg-zinc-800 text-foreground transition-all cursor-pointer shadow-sm"
-                                        >
-                                          <Coins className="w-3 h-3 text-emerald-500" />
-                                          <span>{t.sales.recordPayment}</span>
-                                          <ArrowRight className="w-2.5 h-2.5 text-slate-400" />
-                                        </Link>
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
+                                    <TableCell className="py-2.5 px-2 text-right font-medium">
+                                      <div className="font-bold text-rose-500">{formatCurrency(inv.sisa)}</div>
+                                      <div className="text-[9px] text-muted-foreground mt-0.5">
+                                        {t.common.total}: {formatCurrency(inv.total_include)}
+                                      </div>
+                                    </TableCell>
+                                  </TableRow>
+                                );
+                              })}
+                            </TableBody>
+                          </Table>
                         </div>
                       )}
                     </div>
@@ -792,17 +782,16 @@ export default function Dashboard() {
               </div>
 
               <div className="overflow-y-auto max-h-[580px] pr-1 scrollbar-thin">
-                <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead className="sticky top-0 bg-card-bg z-10">
-                    <tr className="text-slate-400 uppercase tracking-wider font-semibold border-b border-border-custom">
-                      <th className="py-2.5 px-3">{t.common.products}</th>
-                      <th className="py-2.5 px-3 text-right">{t.dashboard.calculatedStock}</th>
-                      <th className="py-2.5 px-3 text-right">{t.dashboard.physicalStock}</th>
-                      <th className="py-2.5 px-3 text-right">{t.common.status}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-custom text-foreground">
+                <Table className="text-xs">
+                  <TableHeader className="sticky top-0 bg-card z-10">
+                    <TableRow className="text-muted-foreground uppercase tracking-wider font-semibold">
+                      <TableHead className="h-9 px-3">{t.common.products}</TableHead>
+                      <TableHead className="h-9 px-3 text-right">{t.dashboard.calculatedStock}</TableHead>
+                      <TableHead className="h-9 px-3 text-right">{t.dashboard.physicalStock}</TableHead>
+                      <TableHead className="h-9 px-3 text-right">{t.common.status}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="text-foreground">
                     {products.map((p) => {
                       const sysStock = calculateStock(
                         p.kode_product,
@@ -817,32 +806,32 @@ export default function Dashboard() {
                       const diff = hasLoggedCount ? currentLoggedVal - sysStock : null;
 
                       return (
-                        <tr key={p.kode_product} className="hover:bg-slate-500/5 transition-colors">
-                          <td className="py-3 px-3">
+                        <TableRow key={p.kode_product}>
+                          <TableCell className="py-3 px-3">
                             <div className="font-semibold">{p.nama_product}</div>
-                            <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                            <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
                               {p.kode_product} | {p.kemasan_kg} {p.unit}
                             </div>
-                          </td>
-                          <td className="py-3 px-3 text-right font-medium font-mono">
+                          </TableCell>
+                          <TableCell className="py-3 px-3 text-right font-medium font-mono">
                             <div>{formatNumber(sysStock)} kg</div>
-                            <div className="text-[10px] text-slate-400 font-sans">
+                            <div className="text-[10px] text-muted-foreground font-sans">
                               ≈ {formatNumber(Math.round(sysStock / (p.kemasan_kg || 1)))} {p.unit}
                             </div>
-                          </td>
-                          <td className="py-3 px-3 text-right font-medium font-mono">
+                          </TableCell>
+                          <TableCell className="py-3 px-3 text-right font-medium font-mono">
                             {hasLoggedCount ? (
                               <>
                                 <div>{formatNumber(currentLoggedVal)} kg</div>
-                                <div className="text-[10px] text-slate-400 font-sans">
+                                <div className="text-[10px] text-muted-foreground font-sans">
                                   ≈ {formatNumber(Math.round(currentLoggedVal / (p.kemasan_kg || 1)))} {p.unit}
                                 </div>
                               </>
                             ) : (
-                              <span className="text-slate-400 italic text-[10px]">-</span>
+                              <span className="text-muted-foreground italic text-[10px]">-</span>
                             )}
-                          </td>
-                          <td className="py-3 px-3 text-right font-semibold">
+                          </TableCell>
+                          <TableCell className="py-3 px-3 text-right font-semibold">
                             {hasLoggedCount ? (
                               diff === 0 ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-sans">
@@ -861,15 +850,14 @@ export default function Dashboard() {
                                 </div>
                               )
                             ) : (
-                              <span className="text-slate-400 italic text-[10px] font-sans">-</span>
+                              <span className="text-muted-foreground italic text-[10px] font-sans">-</span>
                             )}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
-                </div>
+                  </TableBody>
+                </Table>
               </div>
             </div>
           </div>
@@ -967,100 +955,100 @@ export default function Dashboard() {
                 </div>
               )}
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="text-slate-400 uppercase tracking-wider font-semibold border-b border-border-custom">
-                      <th className="py-2.5 px-3">{t.common.products}</th>
-                      <th className="py-2.5 px-3 text-right">{t.dashboard.calculatedStock}</th>
-                      <th className="py-2.5 px-3 text-center">{t.dashboard.physicalStock}</th>
-                      <th className="py-2.5 px-3 text-right">{t.common.status}</th>
-                      <th className="py-2.5 px-3 text-center">{t.common.actions}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-custom text-foreground">
-                    {products.map((p) => {
-                      const sysStock = calculateStock(
-                        p.kode_product,
-                        isMockMode,
-                        products,
-                        sales,
-                        purchasesPT,
-                        purchasesNonPT
-                      );
-                      const currentLoggedVal = p.warehouse_stock;
-                      const inputVal = getWarehouseStockValue(p);
-                      const isPendingUpdate = updatingStock[p.kode_product];
+              <Table className="text-xs">
+                <TableHeader>
+                  <TableRow className="text-muted-foreground uppercase tracking-wider font-semibold">
+                    <TableHead className="h-9 px-3">{t.common.products}</TableHead>
+                    <TableHead className="h-9 px-3 text-right">{t.dashboard.calculatedStock}</TableHead>
+                    <TableHead className="h-9 px-3 text-center">{t.dashboard.physicalStock}</TableHead>
+                    <TableHead className="h-9 px-3 text-right">{t.common.status}</TableHead>
+                    <TableHead className="h-9 px-3 text-center">{t.common.actions}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="text-foreground">
+                  {products.map((p) => {
+                    const sysStock = calculateStock(
+                      p.kode_product,
+                      isMockMode,
+                      products,
+                      sales,
+                      purchasesPT,
+                      purchasesNonPT
+                    );
+                    const currentLoggedVal = p.warehouse_stock;
+                    const inputVal = getWarehouseStockValue(p);
+                    const isPendingUpdate = updatingStock[p.kode_product];
 
-                      const hasLoggedCount = currentLoggedVal !== undefined && currentLoggedVal !== null;
-                      const diff = hasLoggedCount ? currentLoggedVal - sysStock : null;
+                    const hasLoggedCount = currentLoggedVal !== undefined && currentLoggedVal !== null;
+                    const diff = hasLoggedCount ? currentLoggedVal - sysStock : null;
 
-                      return (
-                        <tr key={p.kode_product} className="hover:bg-slate-500/5 transition-colors">
-                          <td className="py-3 px-3">
-                            <div className="font-semibold">{p.nama_product}</div>
-                            <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                              {p.kode_product} | {p.kemasan_kg} {p.unit}
-                            </div>
-                          </td>
-                          <td className="py-3 px-3 text-right font-medium">
-                            <div className="font-mono">{formatNumber(sysStock)} kg</div>
-                            <div className="text-[10px] text-slate-400">
-                              ≈ {formatNumber(Math.round(sysStock / (p.kemasan_kg || 1)))} {p.unit}
-                            </div>
-                          </td>
-                          <td className="py-3 px-3">
-                            <div className="flex items-center justify-center gap-2 max-w-[150px] mx-auto">
-                              <input
-                                type="number"
-                                value={inputVal === 0 && editedStocks[p.kode_product] === undefined && currentLoggedVal === undefined ? "" : inputVal}
-                                placeholder={hasLoggedCount ? currentLoggedVal.toString() : "kg"}
-                                onChange={(e) => handleStockInputChange(p.kode_product, e.target.value)}
-                                className="w-24 px-2 py-1 text-center rounded border border-border-custom bg-card-bg text-foreground focus:outline-none focus:ring-1 focus:ring-zinc-450 text-xs font-mono"
-                              />
-                              <span className="text-[10px] text-slate-400">kg</span>
-                            </div>
-                          </td>
-                          <td className="py-3 px-3 text-right font-semibold">
-                            {hasLoggedCount ? (
-                              diff === 0 ? (
-                                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                  <Check className="w-3 h-3" />
-                                  OK
-                                </span>
-                              ) : (
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
-                                  diff! > 0 
-                                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20" 
-                                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                                }`}>
-                                  {diff! > 0 ? "+" : ""}{formatNumber(diff!)} kg
-                                </span>
-                              )
+                    return (
+                      <TableRow key={p.kode_product}>
+                        <TableCell className="py-3 px-3">
+                          <div className="font-semibold">{p.nama_product}</div>
+                          <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                            {p.kode_product} | {p.kemasan_kg} {p.unit}
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3 px-3 text-right font-medium">
+                          <div className="font-mono">{formatNumber(sysStock)} kg</div>
+                          <div className="text-[10px] text-muted-foreground">
+                            ≈ {formatNumber(Math.round(sysStock / (p.kemasan_kg || 1)))} {p.unit}
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3 px-3">
+                          <div className="flex items-center justify-center gap-2 max-w-[150px] mx-auto">
+                            <Input
+                              type="number"
+                              value={inputVal === 0 && editedStocks[p.kode_product] === undefined && currentLoggedVal === undefined ? "" : inputVal}
+                              placeholder={hasLoggedCount ? currentLoggedVal.toString() : "kg"}
+                              onChange={(e) => handleStockInputChange(p.kode_product, e.target.value)}
+                              className="w-24 h-7 px-2 text-center text-xs font-mono"
+                            />
+                            <span className="text-[10px] text-muted-foreground">kg</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3 px-3 text-right font-semibold">
+                          {hasLoggedCount ? (
+                            diff === 0 ? (
+                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                <Check className="w-3 h-3" />
+                                OK
+                              </span>
                             ) : (
-                              <span className="text-slate-400 italic text-[10px]">-</span>
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
+                                diff! > 0 
+                                  ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20" 
+                                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                              }`}>
+                                {diff! > 0 ? "+" : ""}{formatNumber(diff!)} kg
+                              </span>
+                            )
+                          ) : (
+                            <span className="text-muted-foreground italic text-[10px]">-</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-3 px-3 text-center">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-sm"
+                            onClick={() => handleUpdateStock(p.kode_product)}
+                            disabled={isPendingUpdate}
+                            title={t.common.save}
+                          >
+                            {isPendingUpdate ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Save className="w-3.5 h-3.5" />
                             )}
-                          </td>
-                          <td className="py-3 px-3 text-center">
-                            <button
-                              onClick={() => handleUpdateStock(p.kode_product)}
-                              disabled={isPendingUpdate}
-                              className="p-1.5 rounded-lg border border-border-custom bg-card-bg hover:bg-slate-500/5 text-foreground hover:text-primary transition-colors cursor-pointer disabled:opacity-50"
-                              title={t.common.save}
-                            >
-                              {isPendingUpdate ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Save className="w-3.5 h-3.5" />
-                              )}
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
             </div>
           </div>
         </div>

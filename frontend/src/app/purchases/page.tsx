@@ -11,13 +11,8 @@ import { useForm, useFieldArray } from "react-hook-form";
 import {
   Lock,
   Plus,
-  ArrowUpRight,
   Shield,
-  Loader2,
-  CheckCircle2,
-  AlertCircle,
   Package,
-  Edit2,
   Trash2,
   Filter,
   Eye,
@@ -25,10 +20,25 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Table as ShadcnTable,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table";
+import {
+  FeedbackAlerts,
+  FormFooter,
+  PageHeader,
+  RowActions,
+  SimpleSelect,
+} from "@/components/shared";
 
 interface PurchaseItemInput {
   kode_unik?: string;
@@ -503,13 +513,14 @@ export default function PurchasesPage() {
             Access to purchasing journals is protected under Database Row Level Security (RLS) policies. Only accounts with the <strong className="font-bold text-foreground">Master</strong> role can view or add purchase orders.
           </p>
         </div>
-        <button
+        <Button
+          type="button"
           onClick={unlockMaster}
-          className="px-5 py-2.5 bg-primary hover:bg-primary-hover text-background rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors shadow-sm"
+          className="gap-2 text-xs font-semibold shadow-sm"
         >
           <Shield className="w-4 h-4" />
           <span>Switch Session Role to Master</span>
-        </button>
+        </Button>
       </div>
     );
   }
@@ -586,13 +597,15 @@ export default function PurchasesPage() {
       sortKey: "no_po" as keyof Purchase,
       accessor: (item: any) => (
         <div className="flex flex-col text-left">
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="sm"
             onClick={() => handleViewPo(item.no_po)}
-            className="text-left font-semibold text-primary hover:text-primary-hover hover:underline transition-colors focus:outline-none"
+            className="h-auto p-0 text-left font-semibold justify-start"
           >
             {item.no_po}
-          </button>
+          </Button>
           <span className="text-[10px] text-slate-450 dark:text-slate-500 font-mono tracking-tight mt-0.5">
             Code: {item.kode_unik}
           </span>
@@ -712,10 +725,7 @@ export default function PurchasesPage() {
           </p>
         </div>
 
-        <Button
-          onClick={openAddModal}
-          className="flex items-center gap-2"
-        >
+        <Button onClick={openAddModal} className="gap-2">
           <Plus className="w-4 h-4" />
           <span>{activeTab === "pt" ? t.purchases.addNewPT : t.purchases.addNewNonPT}</span>
         </Button>
@@ -748,20 +758,7 @@ export default function PurchasesPage() {
         </div>
       </div>
 
-      {/* Messages */}
-      {error && (
-        <Alert variant="destructive">
-          <AlertCircle className="w-4 h-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {success && (
-        <Alert className="border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <AlertDescription>{success}</AlertDescription>
-        </Alert>
-      )}
+      <FeedbackAlerts error={error} success={success} />
 
       {/* Datatable */}
       <Table
@@ -776,37 +773,31 @@ export default function PurchasesPage() {
           (item.allGroupItems?.some((gi: any) => gi.barang && gi.barang.toLowerCase().includes(query.toLowerCase())) || false)
         }
         actions={(item: any) => (
-          <>
-            <button
+          <RowActions
+            onEdit={() => handleEditPo(item.no_po)}
+            onDelete={() => handleDeletePo(item.no_po, item.allGroupItems)}
+            editTitle={t.purchases.editPO}
+            deleteTitle={t.common.delete}
+          >
+            <Button
               type="button"
+              variant="outline"
+              size="icon-sm"
               onClick={() => handleViewPo(item.no_po)}
-              className="p-1.5 rounded-lg border border-border-custom hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-855 dark:hover:text-slate-200 transition-colors cursor-pointer"
               title={t.common.details}
             >
               <Eye className="w-3.5 h-3.5" />
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
               onClick={() => window.open(`/purchases/print?poNo=${encodeURIComponent(item.no_po)}&tab=${activeTab}`, "_blank")}
-              className="p-1.5 rounded-lg border border-border-custom hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-550 hover:text-slate-900 dark:hover:text-slate-150 transition-colors cursor-pointer"
               title={t.invoicing.printPurchaseOrder}
             >
               <Printer className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => handleEditPo(item.no_po)}
-              className="p-1.5 rounded-lg border border-border-custom hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-885 dark:hover:text-slate-200 transition-colors cursor-pointer"
-              title={t.purchases.editPO}
-            >
-              <Edit2 className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => handleDeletePo(item.no_po, item.allGroupItems)}
-              className="p-1.5 rounded-lg border border-border-custom hover:bg-red-50 dark:hover:bg-red-950/20 text-slate-400 hover:text-accent-red transition-colors cursor-pointer"
-              title={t.common.delete}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          </>
+            </Button>
+          </RowActions>
         )}
       />
 
@@ -818,12 +809,7 @@ export default function PurchasesPage() {
         maxWidth="max-w-4xl"
       >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-          {poLimitError && (
-            <div className="p-3 rounded-xl border bg-red-500/10 text-accent-red border-red-500/20 text-xs flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{poLimitError}</span>
-            </div>
-          )}
+          <FeedbackAlerts error={poLimitError} />
 
           <div className="space-y-4">
             <h4 className="text-xs font-bold text-foreground uppercase tracking-wider border-b border-border-custom pb-1.5">
@@ -889,24 +875,25 @@ export default function PurchasesPage() {
 
             <div className="space-y-1.5">
               <Label htmlFor="note">Memo Remarks (Note)</Label>
-              <textarea
+              <Textarea
                 id="note"
                 {...register("note")}
-                rows={1.5}
+                rows={2}
                 placeholder="e.g. PO Urgent shipment from warehouse..."
-                className="w-full px-3 py-2 border border-input rounded-md bg-transparent text-sm focus:outline-none focus:ring-1 focus:ring-ring"
               />
             </div>
           </div>
 
           {/* DYNAMIC FIELD ARRAY FOR PO ITEMS */}
           <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-border-custom pb-2">
+            <div className="flex items-center justify-between border-b border-border pb-2">
               <h4 className="text-xs font-bold text-foreground uppercase tracking-wider">
                 PO Goods & Margins List ({fields.length} of 12)
               </h4>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   if (fields.length >= 12) return;
                   append({
@@ -926,11 +913,11 @@ export default function PurchasesPage() {
                   });
                 }}
                 disabled={fields.length >= 12}
-                className="px-3 py-1.5 bg-primary-light hover:bg-primary/20 text-primary border border-primary/20 text-xs font-bold rounded-xl flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                className="gap-1 text-xs font-bold"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Goods Row</span>
-              </button>
+              </Button>
             </div>
 
             <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
@@ -1007,13 +994,16 @@ export default function PurchasesPage() {
                       {activeTab === "non-pt" ? (
                         <div className="space-y-1">
                           <Label className="text-[11px]">COA Halal</Label>
-                          <select
-                            {...register(`items.${index}.coa_halal` as const)}
-                            className="w-full h-8 px-2.5 border border-input rounded-md bg-transparent text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring"
-                          >
-                            <option value="Y">Halal (Y)</option>
-                            <option value="N">Non-Halal (N)</option>
-                          </select>
+                          <SimpleSelect
+                            value={watch(`items.${index}.coa_halal`) || "Y"}
+                            onValueChange={(val) => setValue(`items.${index}.coa_halal`, val)}
+                            size="sm"
+                            className="h-8 text-xs font-semibold"
+                            options={[
+                              { value: "Y", label: "Halal (Y)" },
+                              { value: "N", label: "Non-Halal (N)" },
+                            ]}
+                          />
                         </div>
                       ) : (
                         <div className="space-y-1 invisible hidden sm:block" />
@@ -1171,24 +1161,12 @@ export default function PurchasesPage() {
             )}
           </div>
 
-          {/* Modal Buttons */}
-          <div className="pt-4 flex items-center justify-end gap-2 border-t border-border-custom">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={actionLoading || !!poLimitError}
-              className="flex items-center gap-1.5"
-            >
-              {actionLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>{selectedPoNumber ? "Update PO" : "Register PO"}</span>
-            </Button>
-          </div>
+          <FormFooter
+            onCancel={() => setModalOpen(false)}
+            submitLabel={selectedPoNumber ? "Update PO" : "Register PO"}
+            loading={actionLoading}
+            disabled={!!poLimitError}
+          />
         </form>
       </Modal>
 
@@ -1238,67 +1216,67 @@ export default function PurchasesPage() {
               </div>
 
               {/* Items Table */}
-              <div className="border border-border-custom rounded-xl overflow-hidden bg-card-bg">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="text-slate-450 uppercase tracking-wider font-semibold border-b border-border-custom bg-slate-50 dark:bg-zinc-900/50">
-                      <th className="py-2.5 px-3 w-12 text-center font-sans">No</th>
-                      <th className="py-2.5 px-3 font-sans">Unique Code</th>
-                      <th className="py-2.5 px-3 font-sans">Product Description</th>
-                      <th className="py-2.5 px-3 text-right font-sans">Qty Ordered</th>
-                      <th className="py-2.5 px-3 text-right font-sans">Qty Received</th>
-                      <th className="py-2.5 px-3 text-right font-sans">Unit Price</th>
-                      <th className="py-2.5 px-3 text-right font-sans">Total Cost</th>
+              <div className="border border-border rounded-xl overflow-hidden bg-card">
+                <ShadcnTable className="text-xs">
+                  <TableHeader>
+                    <TableRow className="text-muted-foreground uppercase tracking-wider font-semibold bg-muted/40 hover:bg-muted/40">
+                      <TableHead className="h-9 px-3 w-12 text-center font-sans">No</TableHead>
+                      <TableHead className="h-9 px-3 font-sans">Unique Code</TableHead>
+                      <TableHead className="h-9 px-3 font-sans">Product Description</TableHead>
+                      <TableHead className="h-9 px-3 text-right font-sans">Qty Ordered</TableHead>
+                      <TableHead className="h-9 px-3 text-right font-sans">Qty Received</TableHead>
+                      <TableHead className="h-9 px-3 text-right font-sans">Unit Price</TableHead>
+                      <TableHead className="h-9 px-3 text-right font-sans">Total Cost</TableHead>
                       {viewPoItems.some(i => i.jual) && (
                         <>
-                          <th className="py-2.5 px-3 text-right font-sans">Selling Price</th>
-                          <th className="py-2.5 px-3 text-right font-sans">Profit</th>
-                          <th className="py-2.5 px-3 text-right font-sans">Margin (%)</th>
+                          <TableHead className="h-9 px-3 text-right font-sans">Selling Price</TableHead>
+                          <TableHead className="h-9 px-3 text-right font-sans">Profit</TableHead>
+                          <TableHead className="h-9 px-3 text-right font-sans">Margin (%)</TableHead>
                         </>
                       )}
-                      {activeTab === "non-pt" && <th className="py-2.5 px-3 text-center font-sans">Halal</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-custom text-foreground">
+                      {activeTab === "non-pt" && <TableHead className="h-9 px-3 text-center font-sans">Halal</TableHead>}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="text-foreground">
                     {viewPoItems.map((item, idx) => (
-                      <tr key={item.kode_unik || idx} className="hover:bg-slate-50/50 dark:hover:bg-zinc-900/20 transition-colors">
-                        <td className="py-2.5 px-3 text-center text-slate-400">{item.no_urut}</td>
-                        <td className="py-2.5 px-3 font-mono text-slate-500">{item.kode_unik}</td>
-                        <td className="py-2.5 px-3">
+                      <TableRow key={item.kode_unik || idx}>
+                        <TableCell className="py-2.5 px-3 text-center text-muted-foreground">{item.no_urut}</TableCell>
+                        <TableCell className="py-2.5 px-3 font-mono text-muted-foreground">{item.kode_unik}</TableCell>
+                        <TableCell className="py-2.5 px-3">
                           <span className="font-semibold block">{item.barang}</span>
-                          <span className="text-[10px] text-slate-400">{item.kode_barang}</span>
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-medium">{item.qty_kg} kg</td>
-                        <td className="py-2.5 px-3 text-right font-medium">{item.qty_terima_kg} kg</td>
-                        <td className="py-2.5 px-3 text-right font-mono">{formatRupiah(item.harga)}</td>
-                        <td className="py-2.5 px-3 text-right font-semibold font-mono">{formatRupiah(item.total)}</td>
+                          <span className="text-[10px] text-muted-foreground">{item.kode_barang}</span>
+                        </TableCell>
+                        <TableCell className="py-2.5 px-3 text-right font-medium">{item.qty_kg} kg</TableCell>
+                        <TableCell className="py-2.5 px-3 text-right font-medium">{item.qty_terima_kg} kg</TableCell>
+                        <TableCell className="py-2.5 px-3 text-right font-mono">{formatRupiah(item.harga)}</TableCell>
+                        <TableCell className="py-2.5 px-3 text-right font-semibold font-mono">{formatRupiah(item.total)}</TableCell>
                         {viewPoItems.some(i => i.jual) && (
                           <>
-                            <td className="py-2.5 px-3 text-right font-mono">{item.jual ? formatRupiah(item.jual) : "-"}</td>
-                            <td className="py-2.5 px-3 text-right font-semibold font-mono text-accent-green">
+                            <TableCell className="py-2.5 px-3 text-right font-mono">{item.jual ? formatRupiah(item.jual) : "-"}</TableCell>
+                            <TableCell className="py-2.5 px-3 text-right font-semibold font-mono text-emerald-600 dark:text-emerald-400">
                               {item.untung ? `+${formatRupiah(item.untung)}` : "-"}
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-semibold font-mono">
+                            </TableCell>
+                            <TableCell className="py-2.5 px-3 text-right font-semibold font-mono">
                               {item.persen ? `${item.persen}%` : "-"}
-                            </td>
+                            </TableCell>
                           </>
                         )}
                         {activeTab === "non-pt" && (
-                          <td className="py-2.5 px-3 text-center">
+                          <TableCell className="py-2.5 px-3 text-center">
                             <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border uppercase tracking-wider
                               ${item.coa_halal === "Y"
-                                ? "bg-zinc-100 dark:bg-zinc-800 border-border-custom text-foreground"
-                                : "bg-red-500/10 border-red-500/20 text-accent-red"
+                                ? "bg-muted border-border text-foreground"
+                                : "bg-destructive/10 border-destructive/20 text-destructive"
                               }`}
                             >
                               {item.coa_halal || "N"}
                             </span>
-                          </td>
+                          </TableCell>
                         )}
-                      </tr>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </ShadcnTable>
               </div>
 
               {/* Price summary */}

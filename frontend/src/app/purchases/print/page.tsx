@@ -6,6 +6,10 @@ import { useAppStore, Purchase } from "@/lib/store";
 import { api } from "@/lib/api";
 import { ArrowLeft, Printer, Edit2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { formatDateIndo } from "@/lib/utils";
 
 // Indonesian number to words spelling utility
 function terbilang(nilai: number): string {
@@ -35,21 +39,6 @@ function terbilang(nilai: number): string {
     temp = terbilang(nilai / 1000000000000) + " trilyun" + terbilang(nilai % 1000000000000);
   }
   return temp.trim();
-}
-
-function formatDateIndo(dateStr: string): string {
-  if (!dateStr) return "-";
-  try {
-    const date = new Date(dateStr);
-    if (isNaN(date.getTime())) return dateStr;
-    const months = [
-      "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-      "Juli", "Agustus", "September", "Oktober", "November", "Desember"
-    ];
-    return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
-  } catch {
-    return dateStr;
-  }
 }
 
 function PrintPoContent() {
@@ -246,82 +235,82 @@ function PrintPoContent() {
 
         {/* Editing Controls */}
         {isEditing && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-zinc-200 pt-4 text-xs">
-            <div className="space-y-2">
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">PO Number:</span>
-                <input
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-border pt-4 text-xs">
+            <div className="space-y-2.5">
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">PO Number:</Label>
+                <Input
                   type="text"
                   value={editablePoNo}
                   onChange={(e) => setEditablePoNo(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs font-mono"
+                  className="h-8 text-xs font-mono"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Tanggal PO:</span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Tanggal PO:</Label>
+                <Input
                   type="date"
                   value={tglPo}
                   onChange={(e) => setTglPo(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs"
+                  className="h-8 text-xs"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Vendor Name:</span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Vendor Name:</Label>
+                <Input
                   type="text"
                   value={vendorName}
                   onChange={(e) => setVendorName(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs font-bold"
+                  className="h-8 text-xs font-bold"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Vendor Address:</span>
-                <textarea
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Vendor Address:</Label>
+                <Textarea
                   value={vendorAddress}
                   rows={2}
                   onChange={(e) => setVendorAddress(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs font-mono resize-y"
+                  className="text-xs font-mono resize-y"
                 />
-              </label>
+              </div>
             </div>
-            <div className="space-y-2">
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Term of Payment:</span>
-                <input
+            <div className="space-y-2.5">
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Term of Payment:</Label>
+                <Input
                   type="text"
                   value={term}
                   onChange={(e) => setTerm(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs"
+                  className="h-8 text-xs"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Alamat Kirim (Delivery Address):</span>
-                <textarea
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Alamat Kirim (Delivery Address):</Label>
+                <Textarea
                   value={alamatKirim}
                   rows={2}
                   onChange={(e) => setAlamatKirim(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs resize-y"
+                  className="text-xs resize-y"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Contact Person:</span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Contact Person:</Label>
+                <Input
                   type="text"
                   value={contactPerson}
                   onChange={(e) => setContactPerson(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs"
+                  className="h-8 text-xs"
                 />
-              </label>
-              <label className="block">
-                <span className="text-zinc-500 font-bold block mb-0.5">Authorized Signatory Name:</span>
-                <input
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-muted-foreground">Authorized Signatory Name:</Label>
+                <Input
                   type="text"
                   value={signatureName}
                   onChange={(e) => setSignatureName(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs"
+                  className="h-8 text-xs"
                 />
-              </label>
+              </div>
             </div>
           </div>
         )}

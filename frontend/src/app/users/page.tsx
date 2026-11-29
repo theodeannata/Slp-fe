@@ -6,26 +6,22 @@ import { useAppStore } from "@/lib/store";
 import { supabase } from "@/lib/supabaseClient";
 import { useTranslation } from "@/lib/i18n";
 import {
-  Users,
   Shield,
   User,
   ShieldAlert,
   Trash2,
-  CheckCircle,
-  XCircle,
   Loader2,
   RefreshCw,
   UserCheck,
   UserPlus,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Table as ShadcnTable,
@@ -35,6 +31,7 @@ import {
   TableRow,
   TableCell,
 } from "@/components/ui/table";
+import { FeedbackAlerts, FormFooter, PageHeader } from "@/components/shared";
 
 interface UserProfile {
   id: string;
@@ -236,52 +233,38 @@ export default function UserManagement() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto font-sans">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-5">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {t.users.title}
-          </h1>
-          <p className="text-muted-foreground text-xs mt-0.5">
-            {t.users.subtitle}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 self-start sm:self-center">
-          <Button
-            onClick={() => setModalOpen(true)}
-            size="sm"
-            className="gap-1.5 font-semibold text-xs"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>{t.common.add} {t.common.role}</span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchUsers}
-            disabled={loading}
-            className="gap-1.5 font-semibold text-xs"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>{t.common.refresh}</span>
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        bordered
+        title={t.users.title}
+        subtitle={t.users.subtitle}
+        actions={
+          <>
+            <Button
+              onClick={() => setModalOpen(true)}
+              size="sm"
+              className="gap-1.5 font-semibold text-xs"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>{t.common.add} {t.common.role}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={fetchUsers}
+              disabled={loading}
+              className="gap-1.5 font-semibold text-xs"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span>{t.common.refresh}</span>
+            </Button>
+          </>
+        }
+      />
 
-      {/* Feedback Messages */}
-      {feedback.status && (
-        <Alert
-          variant={feedback.status === "error" ? "destructive" : "default"}
-          className="max-w-xl py-2.5"
-        >
-          {feedback.status === "success" ? (
-            <CheckCircle className="w-4 h-4" />
-          ) : (
-            <ShieldAlert className="w-4 h-4" />
-          )}
-          <AlertDescription className="text-xs">{feedback.message}</AlertDescription>
-        </Alert>
-      )}
+      <FeedbackAlerts
+        error={feedback.status === "error" ? feedback.message : null}
+        success={feedback.status === "success" ? feedback.message : null}
+      />
 
       {/* User Profiles Table */}
       <div className="border border-border bg-card rounded-xl shadow-sm overflow-hidden">
@@ -490,82 +473,29 @@ export default function UserManagement() {
           <div className="space-y-2">
             <Label className="text-xs font-semibold text-foreground block">System Permission Role</Label>
             <div className="grid grid-cols-3 gap-2">
-              <label
-                className={`flex flex-col items-center justify-center p-2.5 border rounded-xl cursor-pointer text-center transition-all
-                  ${
-                    newRole === "admin"
-                      ? "border-primary bg-muted text-primary"
-                      : "border-border bg-card hover:bg-muted/40 text-muted-foreground"
-                  }`}
-              >
-                <input
-                  type="radio"
-                  name="newRole"
-                  value="admin"
-                  checked={newRole === "admin"}
-                  onChange={() => setNewRole("admin")}
-                  className="sr-only"
-                />
-                <span className="font-bold text-[10px] text-foreground">Admin</span>
-              </label>
-
-              <label
-                className={`flex flex-col items-center justify-center p-2.5 border rounded-xl cursor-pointer text-center transition-all
-                  ${
-                    newRole === "master"
-                      ? "border-primary bg-muted text-primary"
-                      : "border-border bg-card hover:bg-muted/40 text-muted-foreground"
-                  }`}
-              >
-                <input
-                  type="radio"
-                  name="newRole"
-                  value="master"
-                  checked={newRole === "master"}
-                  onChange={() => setNewRole("master")}
-                  className="sr-only"
-                />
-                <span className="font-bold text-[10px] text-foreground">Master</span>
-              </label>
-
-              <label
-                className={`flex flex-col items-center justify-center p-2.5 border rounded-xl cursor-pointer text-center transition-all
-                  ${
-                    newRole === "db_admin"
-                      ? "border-primary bg-muted text-primary"
-                      : "border-border bg-card hover:bg-muted/40 text-muted-foreground"
-                  }`}
-              >
-                <input
-                  type="radio"
-                  name="newRole"
-                  value="db_admin"
-                  checked={newRole === "db_admin"}
-                  onChange={() => setNewRole("db_admin")}
-                  className="sr-only"
-                />
-                <span className="font-bold text-[10px] text-foreground">DB Admin</span>
-              </label>
+              {([
+                { value: "admin", label: "Admin" },
+                { value: "master", label: "Master" },
+                { value: "db_admin", label: "DB Admin" },
+              ] as const).map((r) => (
+                <Button
+                  key={r.value}
+                  type="button"
+                  variant={newRole === r.value ? "default" : "outline"}
+                  onClick={() => setNewRole(r.value)}
+                  className="text-[11px] font-bold h-10"
+                >
+                  {r.label}
+                </Button>
+              ))}
             </div>
           </div>
 
-          <div className="pt-2 flex justify-end gap-2 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={submitLoading}
-              className="gap-1"
-            >
-              {submitLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>Create Account</span>
-            </Button>
-          </div>
+          <FormFooter
+            onCancel={() => setModalOpen(false)}
+            submitLabel="Create Account"
+            loading={submitLoading}
+          />
         </form>
       </Modal>
 
@@ -583,23 +513,11 @@ export default function UserManagement() {
             />
           </div>
 
-          <div className="pt-2 flex justify-end gap-2 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setResetModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={resetLoading}
-              className="gap-1"
-            >
-              {resetLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>Update Password</span>
-            </Button>
-          </div>
+          <FormFooter
+            onCancel={() => setResetModalOpen(false)}
+            submitLabel="Update Password"
+            loading={resetLoading}
+          />
         </form>
       </Modal>
     </div>

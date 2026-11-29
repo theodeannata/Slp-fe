@@ -48,6 +48,7 @@ export interface Sale {
   catatan: string | null;
   catatan2: string | null;
   fp: string; // "T" or "F" or null
+  is_pt?: boolean;
 }
 
 export interface GoodsReceiveNote {
@@ -85,16 +86,6 @@ export interface Purchase {
   persen: number | null;
   coa_halal?: string; // Optional field for non-pt
   goods_receive_notes?: GoodsReceiveNote[];
-}
-
-export interface Payment {
-  id?: string;
-  tgl_bayar: string;
-  nilai_transfer: number;
-  no_invoice: string;
-  customer: string;
-  nilai_bayar_invoice: number;
-  note: string | null;
 }
 
 export interface BankStatement {
@@ -160,7 +151,6 @@ interface AppState {
   sales: Sale[];
   purchasesPT: Purchase[];
   purchasesNonPT: Purchase[];
-  payments: Payment[];
   goodsReceiveNotes: GoodsReceiveNote[];
 
   // CRUD actions for Customer
@@ -191,9 +181,6 @@ interface AppState {
   updatePurchaseNonPT: (code: string, p: Partial<Purchase>) => void;
   deletePurchaseNonPT: (code: string) => void;
 
-  // CRUD actions for Payments
-  addPayment: (p: Payment) => void;
-
   // CRUD actions for Goods Receive Notes
   addGoodsReceiveNote: (grn: GoodsReceiveNote) => void;
   updateGoodsReceiveNote: (id: string, grn: Partial<GoodsReceiveNote>) => void;
@@ -206,7 +193,6 @@ interface AppState {
   setSales: (sales: Sale[]) => void;
   setPurchasesPT: (purchases: Purchase[]) => void;
   setPurchasesNonPT: (purchases: Purchase[]) => void;
-  setPayments: (payments: Payment[]) => void;
   setGoodsReceiveNotes: (grns: GoodsReceiveNote[]) => void;
 }
 
@@ -477,18 +463,6 @@ const initialPurchasesNonPT: Purchase[] = [
   },
 ];
 
-const initialPayments: Payment[] = [
-  {
-    id: "pay-001",
-    tgl_bayar: "2024-02-13",
-    nilai_transfer: 2200000.0,
-    no_invoice: "SLP/INV/0124/0001",
-    customer: "Budi Santoso",
-    nilai_bayar_invoice: 2200000.0,
-    note: "Lunas invoice SLP/INV/0124/0001",
-  },
-];
-
 const getLocalStorage = (key: string, fallback: any) => {
   if (typeof window === "undefined") return fallback;
   try {
@@ -593,7 +567,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   sales: getLocalStorage("slp_sales", initialSales),
   purchasesPT: getLocalStorage("slp_purchases_pt", initialPurchasesPT),
   purchasesNonPT: getLocalStorage("slp_purchases_nopt", initialPurchasesNonPT),
-  payments: getLocalStorage("slp_payments", initialPayments),
   goodsReceiveNotes: getLocalStorage("slp_goods_receive_notes", []),
 
   // Customer Actions
@@ -783,36 +756,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     setLocalStorage("slp_purchases_nopt", list);
   },
 
-  // Payments actions (reconciles with Sales invoices)
-  addPayment: (p) => {
-    const nextId = "pay-" + Math.floor(Math.random() * 100000);
-    const payment = { ...p, id: nextId };
-    const paymentsList = [...get().payments, payment];
-
-    // Reconcile inside mock sales
-    const salesList = get().sales.map((s) => {
-      // Match by SJ Invoice number
-      if (s.no_sj_inv === payment.no_invoice) {
-        const updatedTerbayar = s.terbayar + payment.nilai_bayar_invoice;
-        const updatedSisa = Math.max(0, s.total_include - updatedTerbayar);
-        const status = updatedSisa === 0 ? "Lunas" : "Belum Lunas";
-        return {
-          ...s,
-          terbayar: updatedTerbayar,
-          sisa: updatedSisa,
-          status_tempo: status,
-          tgl_bayar_1: s.tgl_bayar_1 || payment.tgl_bayar,
-          nilai_bayar_1: s.nilai_bayar_1 || payment.nilai_bayar_invoice,
-        };
-      }
-      return s;
-    });
-
-    set({ payments: paymentsList, sales: salesList });
-    setLocalStorage("slp_payments", paymentsList);
-    setLocalStorage("slp_sales", salesList);
-  },
-
   // Goods Receive Notes Actions
   addGoodsReceiveNote: (grn) => {
     const list = [...get().goodsReceiveNotes, grn];
@@ -908,10 +851,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   setPurchasesNonPT: (purchasesNonPT) => {
     set({ purchasesNonPT });
     setLocalStorage("slp_purchases_nopt", purchasesNonPT);
-  },
-  setPayments: (payments) => {
-    set({ payments });
-    setLocalStorage("slp_payments", payments);
   },
   setVendors: (vendors) => {
     set({ vendors });
