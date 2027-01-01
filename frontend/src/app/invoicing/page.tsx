@@ -33,7 +33,7 @@ const DEFAULT_VEHICLES = [
 
 export default function InvoicingPage() {
   const { t, formatCurrency } = useTranslation();
-  const { sales, purchasesPT, purchasesNonPT, isMockMode, role } = useAppStore();
+  const { sales, purchasesPT, purchasesNonPT, role } = useAppStore();
   const currentYear = String(new Date().getFullYear());
   const isAdmin = role === "admin";
   const [activeCenterTab, setActiveCenterTab] = useState<"sales" | "purchases">("sales");
@@ -82,15 +82,7 @@ export default function InvoicingPage() {
       setLoading(true);
       setError(null);
       try {
-        let allSales: Sale[] = [];
-        if (isMockMode) {
-          allSales = useAppStore.getState().sales;
-          if (isAdmin) {
-            allSales = allSales.filter((s) => s.tgl && s.tgl.substring(0, 4) === currentYear);
-          }
-        } else {
-          allSales = await api.sales.list(undefined, undefined, isAdmin ? currentYear : undefined);
-        }
+        const allSales: Sale[] = await api.sales.list(undefined, undefined, isAdmin ? currentYear : undefined);
         
         // Group by no_sj_inv and get latest date + customer
         const invoiceMap = new Map<string, { tgl: string; customer: string }>();
@@ -116,7 +108,7 @@ export default function InvoicingPage() {
       }
     };
     loadInvoiceNumbers();
-  }, [isMockMode, sales, activeCenterTab, role]);
+  }, [sales, activeCenterTab, role]);
 
   // Load Purchase Orders list
   useEffect(() => {
@@ -125,19 +117,10 @@ export default function InvoicingPage() {
       setLoading(true);
       setError(null);
       try {
-        let ptList: Purchase[] = [];
-        let nonPtList: Purchase[] = [];
-        if (isMockMode) {
-          ptList = useAppStore.getState().purchasesPT;
-          nonPtList = useAppStore.getState().purchasesNonPT;
-        } else {
-          const [pt, nonPt] = await Promise.all([
-            api.purchases.listPT(),
-            api.purchases.listNonPT(),
-          ]);
-          ptList = pt;
-          nonPtList = nonPt;
-        }
+        const [ptList, nonPtList]: [Purchase[], Purchase[]] = await Promise.all([
+          api.purchases.listPT(),
+          api.purchases.listNonPT(),
+        ]);
 
         // Group by no_po to gather metadata
         const poMap = new Map<string, { no_po: string; tab: "pt" | "non-pt"; vendor: string; tgl: string }>();
@@ -172,7 +155,7 @@ export default function InvoicingPage() {
       }
     };
     loadPoNumbers();
-  }, [isMockMode, role, purchasesPT, purchasesNonPT, activeCenterTab]);
+  }, [role, purchasesPT, purchasesNonPT, activeCenterTab]);
 
   // Available Years memos
   const salesYears = useMemo(() => {
@@ -260,8 +243,8 @@ export default function InvoicingPage() {
             setVehicles(parsed);
             setSelectedVehicle(parsed[0].plate);
           }
-        } catch (e) {
-          console.error(e);
+        } catch {
+          // Ignore malformed saved vehicle list
         }
       }
     }
@@ -319,14 +302,8 @@ export default function InvoicingPage() {
 
     setLoading(true);
     try {
-      let matching: Sale[] = [];
-      if (isMockMode) {
-        const list = useAppStore.getState().sales;
-        matching = list.filter((s) => s.no_sj_inv === invoiceNo);
-      } else {
-        const list = await api.sales.list();
-        matching = list.filter((s: Sale) => s.no_sj_inv === invoiceNo);
-      }
+      const list = await api.sales.list();
+      const matching: Sale[] = list.filter((s: Sale) => s.no_sj_inv === invoiceNo);
       setMatchingInvoiceItems(matching);
     } catch (err: any) {
       setError(err.message || "Failed to load invoice details.");
@@ -349,18 +326,10 @@ export default function InvoicingPage() {
 
     setLoading(true);
     try {
-      let matching: Purchase[] = [];
-      if (isMockMode) {
-        const list = tab === "pt"
-          ? useAppStore.getState().purchasesPT
-          : useAppStore.getState().purchasesNonPT;
-        matching = list.filter((p) => p.no_po === poNo);
-      } else {
-        const list = tab === "pt"
-          ? await api.purchases.listPT()
-          : await api.purchases.listNonPT();
-        matching = list.filter((p: Purchase) => p.no_po === poNo);
-      }
+      const list = tab === "pt"
+        ? await api.purchases.listPT()
+        : await api.purchases.listNonPT();
+      const matching: Purchase[] = list.filter((p: Purchase) => p.no_po === poNo);
       setMatchingPoItems(matching);
     } catch (err: any) {
       setError(err.message || "Failed to load purchase order details.");

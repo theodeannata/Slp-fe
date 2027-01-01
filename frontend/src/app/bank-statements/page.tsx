@@ -57,7 +57,7 @@ import {
 export default function BankStatementsPage() {
   const router = useRouter();
   const { t, formatCurrency } = useTranslation();
-  const { isMockMode, sales, role } = useAppStore();
+  const { sales, role } = useAppStore();
 
   useEffect(() => {
     if (role === "admin") {
@@ -107,8 +107,8 @@ export default function BankStatementsPage() {
       if (periods && Array.isArray(periods)) {
         setAvailablePeriods(periods);
       }
-    } catch (err) {
-      console.warn("Could not load statement periods:", err);
+    } catch {
+      // Handled by main data fetch error state
     }
   };
 
@@ -133,8 +133,8 @@ export default function BankStatementsPage() {
         const fetchedSales = await api.sales.list();
         setSalesList(fetchedSales);
       }
-    } catch (err) {
-      console.warn("Could not load sales for assignment modal:", err);
+    } catch {
+      // Handled by main data fetch error state
     }
   };
 
@@ -148,7 +148,7 @@ export default function BankStatementsPage() {
     loadData();
     loadSales();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periodMonth, isMockMode, role]);
+  }, [periodMonth, role]);
 
   const formatPeriodLabel = (p: string) => {
     if (p.includes("-")) {
@@ -243,7 +243,6 @@ export default function BankStatementsPage() {
       setSuccess(`Downloaded ${rowsToExport.length} entries into Excel (${sortedPeriodKeys.length} sheet${sortedPeriodKeys.length > 1 ? 's' : ''})!`);
       setTimeout(() => setSuccess(null), 4000);
     } catch (err: any) {
-      console.error("Export error:", err);
       setError(err.message || "Failed to download Excel file.");
     } finally {
       setIsExporting(false);

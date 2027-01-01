@@ -80,18 +80,19 @@ interface InvoiceFormInput {
 
 export default function SalesPage() {
   const { t, formatCurrency } = useTranslation();
-  const { sales, customers, products, role, isMockMode, setSales } = useAppStore();
+  const { sales, customers, products, role, setSales } = useAppStore();
   const currentYear = String(new Date().getFullYear());
+  const previousYear = String(new Date().getFullYear() - 1);
   const isAdmin = role === "admin";
   const [data, setData] = useState<Sale[]>(sales);
   const [activeTab, setActiveTab] = useState<"pt" | "non-pt">("pt");
   const [selectedYear, setSelectedYear] = useState<string>(isAdmin ? currentYear : "2024");
 
   useEffect(() => {
-    if (isAdmin && selectedYear !== currentYear) {
+    if (isAdmin && selectedYear !== currentYear && selectedYear !== previousYear) {
       setSelectedYear(currentYear);
     }
-  }, [isAdmin, currentYear, selectedYear]);
+  }, [isAdmin, currentYear, previousYear, selectedYear]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -142,10 +143,22 @@ export default function SalesPage() {
   const watchedItems = watch("items");
   const watchedTerbayar = watch("terbayar");
 
+  const PPN_RATE = 1.11;
+  const calcExcFromInc = (inc: number) => Math.round((inc / PPN_RATE) * 100) / 100;
+  const calcIncFromExc = (exc: number) => Math.round(exc * PPN_RATE * 100) / 100;
+
   // Recalculate invoice summaries in real-time
   const totalInclude = watchedItems?.reduce((sum, item) => sum + (Number(item.qty_kg) * Number(item.harga_inc) || 0), 0) || 0;
-  const totalExc = watchedItems?.reduce((sum, item) => sum + (Number(item.qty_kg) * (Math.round((Number(item.harga_inc) / 1.11) * 100) / 100) || 0), 0) || 0;
-  const totalPpn = Math.max(0, totalInclude - totalExc);
+  const totalExc =
+    activeTab === "non-pt"
+      ? 0
+      : watchedItems?.reduce((sum, item) => {
+          const qty = Number(item.qty_kg) || 0;
+          const inc = Number(item.harga_inc) || 0;
+          const exc = Number(item.harga_exc) || (inc > 0 ? calcExcFromInc(inc) : 0);
+          return sum + qty * exc;
+        }, 0) || 0;
+  const totalPpn = activeTab === "non-pt" ? 0 : Math.max(0, Math.round((totalInclude - totalExc) * 100) / 100);
   const totalSisa = Math.max(0, totalInclude - (Number(watchedTerbayar) || 0));
   const statusTempo = totalSisa === 0 ? "Lunas" : "Belum Lunas";
 
@@ -208,8 +221,8 @@ export default function SalesPage() {
             setValue("no_sj_inv", `SLP/INV/${mmyy}/${nextNumStr}`);
           }
         }
-      } catch (e) {
-        console.error("Error generating invoice number:", e);
+      } catch {
+        // Leave invoice number empty for manual entry if generation fails
       }
     }
   }, [watchedDate, modalOpen, selectedInvoiceNumber, activeTab, sales, data, setValue]);
@@ -224,8 +237,8 @@ export default function SalesPage() {
           const dueDateObj = new Date(dateObj.getTime() + days * 24 * 60 * 60 * 1000);
           setValue("jatuh_tempo", dueDateObj.toISOString().split("T")[0]);
         }
-      } catch (e) {
-        console.error(e);
+      } catch {
+        // Ignore invalid date input
       }
     }
   }, [watchedDate, watchedTempo, setValue]);
@@ -234,16 +247,13 @@ export default function SalesPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const effectiveYear = isAdmin ? currentYear : selectedYear;
-      let list: Sale[] = [];
-      if (isMockMode) {
-        list = useAppStore.getState().sales;
-      } else {
-        list = await api.sales.list(undefined, activeTab, effectiveYear);
-        setSales(list);
-      }
+      const effectiveYear = isAdmin
+        ? (selectedYear === previousYear ? previousYear : currentYear)
+        : selectedYear;
+      let list: Sale[] = await api.sales.list(undefined, activeTab, effectiveYear);
+      setSales(list);
 
-      // Filter locally for both mock and real modes to be safe and consistent
+      // Filter locally to be safe and consistent
       if (activeTab === "non-pt") {
         list = list.filter(
           (s) =>
@@ -278,17 +288,20 @@ export default function SalesPage() {
   useEffect(() => {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, selectedYear, isMockMode, role]);
+  }, [activeTab, selectedYear, role]);
 
   const openAddModal = () => {
     setSelectedInvoiceNumber(null);
     setDeletedItemCodes([]);
     setInvoiceLimitError(null);
     const firstActiveCustomer = customers.find((c) => c.is_active !== false) || customers[0];
+    const defaultCustId = firstActiveCustomer?.customer_id || "";
+    const defaultProdCode = products[0]?.kode_product || "";
+    const latestPrice = findLatestPrice(defaultCustId, defaultProdCode);
     reset({
       tgl: new Date().toISOString().split("T")[0],
       no_sj_inv: "",
-      id: firstActiveCustomer?.customer_id || "",
+      id: defaultCustId,
       customer: firstActiveCustomer?.customer || "",
       npwp: firstActiveCustomer?.npwp_ktp || "",
       tempo: 30,
@@ -299,12 +312,12 @@ export default function SalesPage() {
       items: [
         {
           no_urut: 1,
-          kode_barang: products[0]?.kode_product || "",
+          kode_barang: defaultProdCode,
           barang: products[0]?.nama_product || "",
           satuan_kemasan: products[0]?.kemasan_kg || 25,
           qty_kg: 0,
-          harga_exc: 0,
-          harga_inc: 0,
+          harga_exc: latestPrice?.harga_exc ?? 0,
+          harga_inc: latestPrice?.harga_inc ?? 0,
           total_include: 0,
           ppn: 0,
           catatan2: "",
@@ -346,7 +359,7 @@ export default function SalesPage() {
           satuan_kemasan: s.satuan_kemasan,
           qty_kg: s.qty_kg,
           harga_inc: s.harga_inc,
-          harga_exc: s.harga_exc,
+          harga_exc: s.harga_exc ?? (activeTab === "non-pt" ? 0 : calcExcFromInc(s.harga_inc || 0)),
           total_include: s.total_include,
           ppn: s.ppn || 0,
           catatan2: s.catatan2 || "",
@@ -362,19 +375,35 @@ export default function SalesPage() {
     }
   };
 
-  const findLatestPrice = (customerId: string, productCode: string): number | null => {
-    if (!customerId || !productCode) return null;
-    const matches = sales.filter(
-      (s) => s.id === customerId && s.kode_barang === productCode && s.harga_inc
+  const findLatestPrice = (
+    customerId: string,
+    productCode: string
+  ): { harga_inc: number; harga_exc: number } | null => {
+    if (!productCode) return null;
+    const pool = [...sales, ...data].filter(
+      (s) => s.kode_barang === productCode && (Number(s.harga_inc) > 0 || Number(s.harga_exc) > 0)
     );
-    if (matches.length === 0) return null;
-    const sorted = [...matches].sort((a, b) => {
+    if (pool.length === 0) return null;
+    const customerMatches = customerId ? pool.filter((s) => s.id === customerId) : [];
+    const candidates = customerMatches.length > 0 ? customerMatches : pool;
+    const sorted = [...candidates].sort((a, b) => {
       const dateA = new Date(a.tgl).getTime();
       const dateB = new Date(b.tgl).getTime();
       if (dateA !== dateB) return dateB - dateA;
       return b.kode_unik.localeCompare(a.kode_unik);
     });
-    return sorted[0].harga_inc;
+    const best = sorted[0];
+    const inc =
+      Number(best.harga_inc) > 0
+        ? Number(best.harga_inc)
+        : calcIncFromExc(Number(best.harga_exc) || 0);
+    const exc =
+      activeTab === "non-pt"
+        ? 0
+        : Number(best.harga_exc) > 0
+        ? Number(best.harga_exc)
+        : calcExcFromInc(inc);
+    return { harga_inc: inc, harga_exc: exc };
   };
 
   const handleCustomerChange = (custId: string) => {
@@ -392,7 +421,8 @@ export default function SalesPage() {
         if (item.kode_barang) {
           const price = findLatestPrice(custId, item.kode_barang);
           if (price !== null) {
-            setValue(`items.${index}.harga_inc`, price);
+            setValue(`items.${index}.harga_inc`, price.harga_inc);
+            setValue(`items.${index}.harga_exc`, price.harga_exc);
           }
         }
       });
@@ -448,10 +478,12 @@ export default function SalesPage() {
       const isNonPT = activeTab === "non-pt";
       const processedItems = formData.items.map((item, idx) => {
         const qty = Number(item.qty_kg) || 0;
-        const inc = Number(item.harga_inc) || 0;
-        const exc = isNonPT ? null : Math.round((inc / 1.11) * 100) / 100;
+        const rawInc = Number(item.harga_inc) || 0;
+        const rawExc = Number(item.harga_exc) || 0;
+        const inc = rawInc > 0 ? rawInc : (rawExc > 0 ? calcIncFromExc(rawExc) : 0);
+        const exc = isNonPT ? null : (rawExc > 0 ? rawExc : calcExcFromInc(inc));
         const itemTotal = Math.round(qty * inc * 100) / 100;
-        const ppnVal = isNonPT ? null : Math.round((itemTotal - qty * (exc || 0)) * 100) / 100;
+        const ppnVal = isNonPT ? null : Math.round(Math.max(0, itemTotal - qty * (exc || 0)) * 100) / 100;
         
         const itemPaid = Math.min(itemTotal, paidRemaining);
         const itemSisa = Math.max(0, itemTotal - itemPaid);
@@ -492,21 +524,13 @@ export default function SalesPage() {
           is_pt: !isNonPT,
         };
 
-        if (isMockMode) {
-          saleRecord.sumber = isNonPT ? "non_pt" : (formData.tgl ? formData.tgl.substring(0, 4) : "2026");
-        }
-
         return saleRecord;
       });
 
       // 1. Process deletions
       if (selectedInvoiceNumber) {
         for (const code of deletedItemCodes) {
-          if (!isMockMode) {
-            await api.sales.delete(code);
-          } else {
-            useAppStore.getState().deleteSale(code);
-          }
+          await api.sales.delete(code);
         }
       }
 
@@ -514,17 +538,9 @@ export default function SalesPage() {
       for (const record of processedItems) {
         const exists = sales.some((s) => s.kode_unik === record.kode_unik);
         if (exists) {
-          if (!isMockMode) {
-            await api.sales.update(record.kode_unik, record);
-          } else {
-            useAppStore.getState().updateSale(record.kode_unik, record);
-          }
+          await api.sales.update(record.kode_unik, record);
         } else {
-          if (!isMockMode) {
-            await api.sales.create(record);
-          } else {
-            useAppStore.getState().addSale(record);
-          }
+          await api.sales.create(record);
         }
       }
 
@@ -805,7 +821,10 @@ export default function SalesPage() {
         <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
         <span className="text-xs text-muted-foreground font-medium">{t.common.filter} Year:</span>
         <div className="flex items-center gap-1.5">
-          {(isAdmin ? [currentYear] : ["2022", "2023", "2024", "2025", "2026"]).map((yr) => (
+          {(isAdmin
+            ? [previousYear, currentYear]
+            : Array.from(new Set(["2022", "2023", "2024", "2025", "2026", currentYear])).sort()
+          ).map((yr) => (
             <Button
               key={yr}
               size="sm"
@@ -813,7 +832,7 @@ export default function SalesPage() {
               onClick={() => setSelectedYear(yr)}
               className="h-7 px-3 text-xs"
             >
-              {yr}
+              {isAdmin && yr === previousYear ? `${yr} (Unsettled)` : yr}
             </Button>
           ))}
         </div>
@@ -834,7 +853,7 @@ export default function SalesPage() {
         }
         actions={(item) => (
           <RowActions
-            onEdit={() => handleEditInvoice(item.no_sj_inv)}
+            onEdit={isAdmin && selectedYear === previousYear ? undefined : () => handleEditInvoice(item.no_sj_inv)}
             onDelete={() => handleDelete(item.kode_unik)}
             deleteDisabled={role === "admin"}
             editTitle="Edit Invoice"
@@ -1017,14 +1036,16 @@ export default function SalesPage() {
                 size="sm"
                 onClick={() => {
                   if (fields.length >= 12) return;
+                  const defaultProdCode = products[0]?.kode_product || "";
+                  const latestPrice = findLatestPrice(watch("id"), defaultProdCode);
                   append({
                     no_urut: fields.length + 1,
-                    kode_barang: products[0]?.kode_product || "",
+                    kode_barang: defaultProdCode,
                     barang: products[0]?.nama_product || "",
                     satuan_kemasan: products[0]?.kemasan_kg || 25,
                     qty_kg: 0,
-                    harga_exc: 0,
-                    harga_inc: 0,
+                    harga_exc: latestPrice?.harga_exc ?? 0,
+                    harga_inc: latestPrice?.harga_inc ?? 0,
                     total_include: 0,
                     ppn: 0,
                     catatan2: "",
@@ -1093,7 +1114,8 @@ export default function SalesPage() {
                               const currentCustId = watch("id");
                               const price = findLatestPrice(currentCustId, code);
                               if (price !== null) {
-                                setValue(`items.${index}.harga_inc`, price);
+                                setValue(`items.${index}.harga_inc`, price.harga_inc);
+                                setValue(`items.${index}.harga_exc`, price.harga_exc);
                               }
                             }
                           }}
@@ -1140,21 +1162,53 @@ export default function SalesPage() {
 
                       <div className="space-y-1">
                         <Label className="text-[11px]">Price Inc. PPN</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          required
-                          placeholder="0"
-                          {...register(`items.${index}.harga_inc` as const, { valueAsNumber: true })}
-                          className="h-8 text-xs font-mono font-bold text-foreground"
-                        />
+                        {(() => {
+                          const incField = register(`items.${index}.harga_inc` as const, { valueAsNumber: true });
+                          return (
+                            <Input
+                              type="number"
+                              step="0.01"
+                              required
+                              placeholder="0"
+                              {...incField}
+                              onChange={(e) => {
+                                incField.onChange(e);
+                                const val = parseFloat(e.target.value);
+                                setValue(
+                                  `items.${index}.harga_exc`,
+                                  !isNaN(val) && activeTab !== "non-pt" ? calcExcFromInc(val) : 0
+                                );
+                              }}
+                              className="h-8 text-xs font-mono font-bold text-foreground"
+                            />
+                          );
+                        })()}
                       </div>
 
                       <div className="space-y-1">
                         <Label className="text-[11px]">Price Exc. PPN</Label>
-                        <div className="h-8 px-2.5 flex items-center border border-input rounded-md bg-muted/50 text-xs font-mono text-muted-foreground">
-                          {itemExc ? formatRupiah(itemExc) : "-"}
-                        </div>
+                        {(() => {
+                          const excField = register(`items.${index}.harga_exc` as const, { valueAsNumber: true });
+                          return (
+                            <Input
+                              type="number"
+                              step="0.01"
+                              disabled={activeTab === "non-pt"}
+                              placeholder={activeTab === "non-pt" ? "-" : "0"}
+                              {...excField}
+                              onChange={(e) => {
+                                excField.onChange(e);
+                                const val = parseFloat(e.target.value);
+                                if (!isNaN(val) && activeTab !== "non-pt") {
+                                  setValue(`items.${index}.harga_inc`, calcIncFromExc(val));
+                                } else if (activeTab !== "non-pt") {
+                                  setValue(`items.${index}.harga_inc`, 0);
+                                }
+                              }}
+                              className="h-8 text-xs font-mono text-muted-foreground"
+                            />
+                          );
+                        })()}
                       </div>
 
                       <div className="space-y-1">

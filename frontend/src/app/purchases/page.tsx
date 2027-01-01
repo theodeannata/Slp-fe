@@ -11,7 +11,6 @@ import { useForm, useFieldArray } from "react-hook-form";
 import {
   Lock,
   Plus,
-  Shield,
   Package,
   Trash2,
   Filter,
@@ -74,9 +73,6 @@ export default function PurchasesPage() {
     purchasesNonPT,
     products,
     role,
-    setAuth,
-    user,
-    isMockMode,
     setPurchasesPT,
     setPurchasesNonPT,
   } = useAppStore();
@@ -191,8 +187,8 @@ export default function PurchasesPage() {
           
           setValue("no_po", newPoNo);
         }
-      } catch (e) {
-        console.error("Error generating PO number:", e);
+      } catch {
+        // Leave PO number empty for manual entry if generation fails
       }
     }
   }, [watchedDate, modalOpen, selectedPoNumber, purchasesPT, purchasesNonPT, setValue]);
@@ -201,27 +197,16 @@ export default function PurchasesPage() {
     setIsLoading(true);
     setError(null);
     try {
-      let list: Purchase[] = [];
-      if (isMockMode) {
-        const cache = useAppStore.getState();
-        list = activeTab === "pt" ? cache.purchasesPT : cache.purchasesNonPT;
-        if (selectedYear) {
-          list = list.filter((p) => p.tgl_po && p.tgl_po.substring(0, 4) === selectedYear);
-        }
-      } else {
-        list =
-          activeTab === "pt"
-            ? await api.purchases.listPT(selectedYear)
-            : await api.purchases.listNonPT(selectedYear);
-      }
+      const list: Purchase[] =
+        activeTab === "pt"
+          ? await api.purchases.listPT(selectedYear)
+          : await api.purchases.listNonPT(selectedYear);
       const sorted = [...list].sort((a, b) => new Date(b.tgl_po).getTime() - new Date(a.tgl_po).getTime());
       setData(sorted);
-      if (!isMockMode) {
-        if (activeTab === "pt") {
-          setPurchasesPT(list);
-        } else {
-          setPurchasesNonPT(list);
-        }
+      if (activeTab === "pt") {
+        setPurchasesPT(list);
+      } else {
+        setPurchasesNonPT(list);
       }
     } catch (err: any) {
       setError(err.message || "Failed to load purchases journal.");
@@ -235,16 +220,7 @@ export default function PurchasesPage() {
       loadData();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, role, isMockMode, selectedYear]);
-
-  const unlockMaster = () => {
-    setAuth(
-      user
-        ? { ...user, email: "master@slp.id" }
-        : { email: "master@slp.id", id: "demo-user-id" },
-      "master"
-    );
-  };
+  }, [activeTab, role, selectedYear]);
 
   const openAddModal = () => {
     setSelectedPoNumber(null);
@@ -331,18 +307,10 @@ export default function PurchasesPage() {
       setIsLoading(true);
       const isPT = activeTab === "pt";
       for (const item of groupItems) {
-        if (!isMockMode) {
-          if (isPT) {
-            await api.purchases.deletePT(item.kode_unik);
-          } else {
-            await api.purchases.deleteNonPT(item.kode_unik);
-          }
+        if (isPT) {
+          await api.purchases.deletePT(item.kode_unik);
         } else {
-          if (isPT) {
-            useAppStore.getState().deletePurchasePT(item.kode_unik);
-          } else {
-            useAppStore.getState().deletePurchaseNonPT(item.kode_unik);
-          }
+          await api.purchases.deleteNonPT(item.kode_unik);
         }
       }
       setSuccess(`PO ${poNo} deleted successfully.`);
@@ -425,18 +393,10 @@ export default function PurchasesPage() {
       // 1. Process deletions
       if (selectedPoNumber) {
         for (const code of deletedItemCodes) {
-          if (!isMockMode) {
-            if (isPT) {
-              await api.purchases.deletePT(code);
-            } else {
-              await api.purchases.deleteNonPT(code);
-            }
+          if (isPT) {
+            await api.purchases.deletePT(code);
           } else {
-            if (isPT) {
-              useAppStore.getState().deletePurchasePT(code);
-            } else {
-              useAppStore.getState().deletePurchaseNonPT(code);
-            }
+            await api.purchases.deleteNonPT(code);
           }
         }
       }
@@ -445,32 +405,16 @@ export default function PurchasesPage() {
       for (const record of processedItems) {
         const exists = currentList.some((p) => p.kode_unik === record.kode_unik);
         if (exists) {
-          if (!isMockMode) {
-            if (isPT) {
-              await api.purchases.updatePT(record.kode_unik, record);
-            } else {
-              await api.purchases.updateNonPT(record.kode_unik, record);
-            }
+          if (isPT) {
+            await api.purchases.updatePT(record.kode_unik, record);
           } else {
-            if (isPT) {
-              useAppStore.getState().updatePurchasePT(record.kode_unik, record);
-            } else {
-              useAppStore.getState().updatePurchaseNonPT(record.kode_unik, record);
-            }
+            await api.purchases.updateNonPT(record.kode_unik, record);
           }
         } else {
-          if (!isMockMode) {
-            if (isPT) {
-              await api.purchases.createPT(record);
-            } else {
-              await api.purchases.createNonPT(record);
-            }
+          if (isPT) {
+            await api.purchases.createPT(record);
           } else {
-            if (isPT) {
-              useAppStore.getState().addPurchasePT(record);
-            } else {
-              useAppStore.getState().addPurchaseNonPT(record);
-            }
+            await api.purchases.createNonPT(record);
           }
         }
       }
@@ -513,14 +457,6 @@ export default function PurchasesPage() {
             Access to purchasing journals is protected under Database Row Level Security (RLS) policies. Only accounts with the <strong className="font-bold text-foreground">Master</strong> role can view or add purchase orders.
           </p>
         </div>
-        <Button
-          type="button"
-          onClick={unlockMaster}
-          className="gap-2 text-xs font-semibold shadow-sm"
-        >
-          <Shield className="w-4 h-4" />
-          <span>Switch Session Role to Master</span>
-        </Button>
       </div>
     );
   }

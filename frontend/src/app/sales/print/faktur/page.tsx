@@ -44,7 +44,7 @@ function terbilang(nilai: number): string {
 function PrintFakturContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { isMockMode, customers } = useAppStore();
+  const { customers } = useAppStore();
   const invoiceNo = searchParams.get("invoiceNo");
 
   const [items, setItems] = useState<Sale[]>([]);
@@ -71,13 +71,8 @@ function PrintFakturContent() {
       }
       try {
         let matchingSales: Sale[] = [];
-        if (isMockMode) {
-          const list = useAppStore.getState().sales;
-          matchingSales = list.filter((s) => s.no_sj_inv === invoiceNo);
-        } else {
-          const list = await api.sales.list();
-          matchingSales = list.filter((s: Sale) => s.no_sj_inv === invoiceNo);
-        }
+        const list = await api.sales.list();
+        matchingSales = list.filter((s: Sale) => s.no_sj_inv === invoiceNo);
 
         if (matchingSales.length === 0) {
           throw new Error(`No invoice records found matching "${invoiceNo}"`);
@@ -108,7 +103,7 @@ function PrintFakturContent() {
       }
     };
     loadInvoiceData();
-  }, [invoiceNo, isMockMode, customers]);
+  }, [invoiceNo, customers]);
 
   if (loading) {
     return (

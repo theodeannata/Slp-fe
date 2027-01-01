@@ -22,7 +22,7 @@ import {
 
 export default function VendorsPage() {
   const { t } = useTranslation();
-  const { vendors, role, isMockMode, setVendors } = useAppStore();
+  const { vendors, role, setVendors } = useAppStore();
   const [data, setData] = useState<Vendor[]>(vendors);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,17 +41,10 @@ export default function VendorsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      let list: Vendor[] = [];
-      if (isMockMode) {
-        list = useAppStore.getState().vendors;
-      } else {
-        list = await api.vendors.list();
-      }
+      const list: Vendor[] = await api.vendors.list();
       const sorted = [...list].sort((a, b) => a.vendor.localeCompare(b.vendor));
       setData(sorted);
-      if (!isMockMode) {
-        setVendors(list);
-      }
+      setVendors(list);
     } catch (err: any) {
       setError(err.message || "Failed to load vendors.");
     } finally {
@@ -62,7 +55,7 @@ export default function VendorsPage() {
   useEffect(() => {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMockMode]);
+  }, []);
 
   const openAddModal = () => {
     setSelectedVend(null);

@@ -152,13 +152,7 @@ export default function UserManagement() {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      // Fetch users directly from user_roles
-      const { data, error } = await supabase
-        .from("user_roles")
-        .select("user_id, email, role, created_at")
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
+      const data = await api.users.list();
 
       // Map to the UserProfile structure
       const formatted = (data || []).map((u: any) => ({
@@ -200,12 +194,7 @@ export default function UserManagement() {
           message: "User privileges revoked successfully.",
         });
       } else {
-        // Upsert role: insert or update
-        const { error } = await supabase
-          .from("user_roles")
-          .upsert({ user_id: userId, role: newRole });
-
-        if (error) throw error;
+        await api.users.updateRole(userId, newRole);
         setFeedback({
           status: "success",
           message: `User promoted to ${newRole} role.`,
@@ -464,9 +453,10 @@ export default function UserManagement() {
             <Input
               type="password"
               required
+              minLength={8}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
+              placeholder="Min. 8 characters (letter + number)"
             />
           </div>
 
@@ -507,9 +497,10 @@ export default function UserManagement() {
             <Input
               type="password"
               required
+              minLength={8}
               value={resetPassword}
               onChange={(e) => setResetPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
+              placeholder="Min. 8 characters (letter + number)"
             />
           </div>
 

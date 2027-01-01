@@ -46,7 +46,6 @@ export default function GoodsReceiveNotesPage() {
     setPurchasesPT,
     setPurchasesNonPT,
     role,
-    isMockMode,
   } = useAppStore();
 
   const currentYear = String(new Date().getFullYear());
@@ -92,20 +91,16 @@ export default function GoodsReceiveNotesPage() {
     setIsLoading(true);
     setError(null);
     try {
-      if (isMockMode) {
-        // Mock store handles caching
-      } else {
-        const grns = await api.goodsReceiveNotes.list();
-        setGoodsReceiveNotes(grns);
+      const grns = await api.goodsReceiveNotes.list();
+      setGoodsReceiveNotes(grns);
 
-        const pts = await api.purchases.listPT(effectiveYear);
-        setPurchasesPT(pts);
-        setPoListPT(pts);
+      const pts = await api.purchases.listPT(effectiveYear);
+      setPurchasesPT(pts);
+      setPoListPT(pts);
 
-        const nonPts = await api.purchases.listNonPT(effectiveYear);
-        setPurchasesNonPT(nonPts);
-        setPoListNonPT(nonPts);
-      }
+      const nonPts = await api.purchases.listNonPT(effectiveYear);
+      setPurchasesNonPT(nonPts);
+      setPoListNonPT(nonPts);
     } catch (err: any) {
       setError(err.message || "Failed to load Goods Receive Notes.");
     } finally {
@@ -113,25 +108,11 @@ export default function GoodsReceiveNotesPage() {
     }
   };
 
-  // Load data once on mount or when mode/year switches
+  // Load data once on mount or when year/role switches
   useEffect(() => {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMockMode, effectiveYear, role]);
-
-  // Sync mock data to dropdown states only in mock mode
-  useEffect(() => {
-    if (isMockMode) {
-      let pts = purchasesPT;
-      let nonPts = purchasesNonPT;
-      if (effectiveYear) {
-        pts = purchasesPT.filter((p) => p.tgl_po && p.tgl_po.substring(0, 4) === effectiveYear);
-        nonPts = purchasesNonPT.filter((p) => p.tgl_po && p.tgl_po.substring(0, 4) === effectiveYear);
-      }
-      setPoListPT(pts);
-      setPoListNonPT(nonPts);
-    }
-  }, [isMockMode, purchasesPT, purchasesNonPT, effectiveYear]);
+  }, [effectiveYear, role]);
 
   const openAddModal = () => {
     setSelectedGrn(null);
@@ -168,11 +149,7 @@ export default function GoodsReceiveNotesPage() {
       if (role === "admin") {
         throw new Error("Access Denied: Only Master / DB Admin accounts can delete Goods Receive Notes.");
       }
-      if (isMockMode) {
-        useAppStore.getState().deleteGoodsReceiveNote(deleteGrn.id);
-      } else {
-        await api.goodsReceiveNotes.delete(deleteGrn.id);
-      }
+      await api.goodsReceiveNotes.delete(deleteGrn.id);
       setSuccess("Goods Receive Note deleted successfully.");
       setDeleteGrn(null);
       loadData();
@@ -208,24 +185,11 @@ export default function GoodsReceiveNotesPage() {
 
       if (selectedGrn) {
         // Edit mode
-        if (isMockMode) {
-          useAppStore.getState().updateGoodsReceiveNote(selectedGrn.id, payload);
-        } else {
-          await api.goodsReceiveNotes.update(selectedGrn.id, payload);
-        }
+        await api.goodsReceiveNotes.update(selectedGrn.id, payload);
         setSuccess("Goods Receive Note updated successfully.");
       } else {
         // Create mode
-        if (isMockMode) {
-          useAppStore.getState().addGoodsReceiveNote({
-            ...payload,
-            id: `grn-new-${Date.now()}`,
-            kode_barang: null,
-            barang: null,
-          } as any);
-        } else {
-          await api.goodsReceiveNotes.create(payload);
-        }
+        await api.goodsReceiveNotes.create(payload);
         setSuccess("Goods Receive Note registered successfully.");
       }
 

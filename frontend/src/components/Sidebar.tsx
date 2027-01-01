@@ -15,9 +15,6 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  Shield,
-  Zap,
-  Upload,
   Printer,
   Truck,
   X,
@@ -25,7 +22,6 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 interface NavItemDef {
   key: keyof ReturnType<typeof useTranslation>["t"]["nav"];
@@ -80,10 +76,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
   const {
     sidebarCollapsed,
     setSidebarCollapsed,
-    isMockMode,
-    setMockMode,
     role,
-    setAuth,
     user,
     logout,
   } = useAppStore();
@@ -94,18 +87,6 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
     logout();
     if (onMobileClose) onMobileClose();
     router.push("/login");
-  };
-
-  const toggleRole = () => {
-    const roles: ("admin" | "master" | "db_admin")[] = ["admin", "master", "db_admin"];
-    const currentIndex = roles.indexOf(role as any);
-    const nextRole = roles[currentIndex === -1 ? 0 : (currentIndex + 1) % roles.length];
-    setAuth(
-      user
-        ? { ...user, email: `${nextRole}@slp.id` }
-        : { email: `${nextRole}@slp.id`, id: "demo-user-id" },
-      nextRole
-    );
   };
 
   const showExtra = !sidebarCollapsed || !!onMobileClose;
@@ -210,40 +191,6 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
 
       {/* Bottom Panel */}
       <div className="p-3 border-t border-sidebar-border space-y-3 bg-muted/20">
-        {/* Environment Settings Controls */}
-        {showExtra && process.env.NEXT_PUBLIC_ALLOW_DEMO_SANDBOX === "true" && (
-          <div className="space-y-2.5 p-2.5 rounded-xl bg-card border border-border shadow-xs text-xs">
-            {/* Mode switch */}
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground font-medium text-xs">{t.common.testMode}:</span>
-              <Button
-                variant={isMockMode ? "secondary" : "default"}
-                size="xs"
-                onClick={() => setMockMode(!isMockMode)}
-                className="text-[10px] tracking-wider uppercase font-semibold h-6"
-              >
-                {isMockMode ? t.common.mockMode : t.common.apiClient}
-              </Button>
-            </div>
-
-            {/* Role Switch */}
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground font-medium text-xs">{t.common.sessionRole}:</span>
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={toggleRole}
-                className="h-6 px-1.5 font-bold flex items-center gap-1 hover:text-primary"
-              >
-                <Shield className="w-3.5 h-3.5 text-primary shrink-0" />
-                <Badge variant="outline" className="capitalize text-[10px] py-0">
-                  {role}
-                </Badge>
-              </Button>
-            </div>
-          </div>
-        )}
-
         {/* User Info & Settings Action */}
         <div className="flex items-center justify-between gap-2">
           {/* Theme & Language & Profile Details */}
@@ -253,7 +200,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
             {showExtra && (
               <div className="flex flex-col overflow-hidden text-left pl-1">
                 <span className="text-xs font-semibold truncate text-foreground">
-                  {user?.email || "unknown@slp.id"}
+                  {user?.email || ""}
                 </span>
                 <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
                   {role}

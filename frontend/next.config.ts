@@ -6,6 +6,16 @@ const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
   ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).host
   : "*.supabase.co";
 
+const apiUrlRaw = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || "";
+let prodApiOrigin = "https://*.vercel.app";
+if (apiUrlRaw) {
+  try {
+    prodApiOrigin = new URL(apiUrlRaw).origin;
+  } catch {
+    prodApiOrigin = "https://*.vercel.app";
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Content Security Policy
 //
@@ -19,7 +29,7 @@ const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
 //  connect-src
 //    DEV:  allows http://127.0.0.1:8000 and http://localhost:8000
 //          so the frontend can reach the local FastAPI backend
-//    PROD: allows https://*.onrender.com (Render-hosted backend)
+//    PROD: allows the configured API origin (falls back to https://*.vercel.app)
 //          local addresses are blocked
 //
 // All other directives are identical in both environments.
@@ -27,15 +37,15 @@ const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
 const csp = [
   "default-src 'self'",
   isDev
-    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'" // DEV only: React needs eval()
-    : "script-src 'self' 'unsafe-inline'",              // PROD: no eval()
+    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com" // DEV only: React needs eval()
+    : "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",              // PROD: no eval()
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   isDev
-    ? `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} http://127.0.0.1:8000 http://localhost:8000` // DEV: local backend
-    : `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://*.vercel.app`,                      // PROD: Vercel backend
+    ? `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://challenges.cloudflare.com http://127.0.0.1:8000 http://localhost:8000` // DEV: local backend
+    : `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://challenges.cloudflare.com ${prodApiOrigin}`,                             // PROD: configured backend
   "font-src 'self' data:",
-  "frame-src 'none'",
+  "frame-src https://challenges.cloudflare.com",
   "object-src 'none'",
 ].join("; ");
 
