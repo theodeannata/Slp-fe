@@ -21,7 +21,7 @@ import {
 
 export default function ProductsPage() {
   const { t } = useTranslation();
-  const { products, role, isMockMode, setProducts } = useAppStore();
+  const { products, role, setProducts } = useAppStore();
   const [data, setData] = useState<Product[]>(products);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,17 +40,10 @@ export default function ProductsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      let list: Product[] = [];
-      if (isMockMode) {
-        list = useAppStore.getState().products;
-      } else {
-        list = await api.products.list();
-      }
+      const list: Product[] = await api.products.list();
       const sorted = [...list].sort((a, b) => a.nama_product.localeCompare(b.nama_product));
       setData(sorted);
-      if (!isMockMode) {
-        setProducts(list);
-      }
+      setProducts(list);
     } catch (err: any) {
       setError(err.message || "Failed to load products.");
     } finally {
@@ -61,7 +54,7 @@ export default function ProductsPage() {
   useEffect(() => {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMockMode]);
+  }, []);
 
   const openAddModal = () => {
     setSelectedProd(null);

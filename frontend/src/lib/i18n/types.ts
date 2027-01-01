@@ -56,10 +56,6 @@ export interface TranslationSchema {
     page: string;
     role: string;
     logout: string;
-    testMode: string;
-    sessionRole: string;
-    mockMode: string;
-    apiClient: string;
     confirmDeleteTitle: string;
     confirmDeleteDesc: string;
     cannotUndo: string;
@@ -362,12 +358,9 @@ export interface TranslationSchema {
     passwordPlaceholder: string;
     signInBtn: string;
     signingIn: string;
-    demoAccess: string;
-    demoAdmin: string;
-    demoMaster: string;
-    demoDesc: string;
     authFailed: string;
     credentialsRequired: string;
+    serviceOffline: string;
   };
 
   import: {

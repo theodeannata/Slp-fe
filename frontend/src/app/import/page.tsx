@@ -39,7 +39,7 @@ interface ParsedData {
 
 export default function ImportPage() {
   const { t } = useTranslation();
-  const { isMockMode, customers, products, sales, addCustomer, addProduct, addSale, addPurchasePT, addPurchaseNonPT } = useAppStore();
+  const { customers, products, sales } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<"file" | "manual">("file");
   const [selectedSheetType, setSelectedSheetType] = useState<keyof ParsedData>("sales");
@@ -124,129 +124,21 @@ export default function ImportPage() {
 
     let importCount = 0;
     try {
-      if (isMockMode) {
-        // Mock Ingestion - Add to Zustand global arrays
-        previewRows.forEach((row) => {
-          if (selectedSheetType === "customers") {
-            const cust: Customer = {
-              customer_id: row.customer_id || row.id || `CUST-${Math.random()}`,
-              customer: row.customer || row.name || "Unknown Customer",
-              npwp_ktp: row.npwp_ktp || row.npwp || "",
-              address: row.address || "",
-              city: row.city || "",
-            };
-            addCustomer(cust);
-          } else if (selectedSheetType === "products") {
-            const prod: Product = {
-              kode_product: row.kode_product || row.code || `SKU-${Math.random()}`,
-              nama_product: row.nama_product || row.name || "Unknown SKU",
-              kemasan_kg: Number(row.kemasan_kg) || 25,
-              unit: row.unit || "SAK",
-            };
-            addProduct(prod);
-          } else if (selectedSheetType === "sales") {
-            const exc = Number(row.harga_exc) || 0;
-            const inc = Number(row.harga_inc) || Math.round(exc * 1.11);
-            const qty = Number(row.qty_kg) || 0;
-            const subtotal = qty * inc;
-            const sale: Sale = {
-              kode_unik: row.kode_unik || `SLP/INV-${Math.random()}`,
-              sumber: row.sumber || "2026",
-              tgl: row.tgl || new Date().toISOString().split("T")[0],
-              no_sj_inv: row.no_sj_inv || "",
-              id: row.id || row.customer_id || "",
-              customer: row.customer || "",
-              no_urut: Number(row.no_urut) || 1,
-              kode_barang: row.kode_barang || row.product_code || "",
-              barang: row.barang || row.product_name || "",
-              satuan_kemasan: Number(row.satuan_kemasan) || 25,
-              qty_kg: qty,
-              harga_exc: exc,
-              harga_inc: inc,
-              total_include: row.total_include || subtotal,
-              nilai_lain: Number(row.nilai_lain) || null,
-              ppn: Number(row.ppn) || null,
-              tempo: Number(row.tempo) || 30,
-              jatuh_tempo: row.jatuh_tempo || "",
-              tgl_bayar_1: row.tgl_bayar_1 || null,
-              nilai_bayar_1: Number(row.nilai_bayar_1) || null,
-              sisa: Number(row.sisa) || subtotal,
-              terbayar: Number(row.terbayar) || 0,
-              status_tempo: row.status_tempo || "Belum Lunas",
-              bagi_hasil: row.bagi_hasil || null,
-              npwp: row.npwp || "",
-              catatan: row.catatan || "",
-              catatan2: row.catatan2 || "",
-              fp: row.fp || "T",
-            };
-            addSale(sale);
-          } else if (selectedSheetType === "purchasesPT") {
-            const p: Purchase = {
-              kode_unik: row.kode_unik || `PO-PT-${Math.random()}`,
-              tgl_terima_barang: row.tgl_terima_barang || "",
-              tgl_bayar: row.tgl_bayar || "",
-              tgl_po: row.tgl_po || "",
-              no_po: row.no_po || "",
-              vendor: row.vendor || "",
-              no_urut: Number(row.no_urut) || 1,
-              kode_barang: row.kode_barang || "",
-              barang: row.barang || "",
-              qty_kg: Number(row.qty_kg) || 0,
-              qty_terima_kg: Number(row.qty_terima_kg) || 0,
-              dpp: Number(row.dpp) || 0,
-              harga: Number(row.harga) || 0,
-              total: Number(row.total) || 0,
-              note: row.note || "",
-              jual: Number(row.jual) || null,
-              total_jual: Number(row.total_jual) || null,
-              untung: Number(row.untung) || null,
-              persen: Number(row.persen) || null,
-            };
-            addPurchasePT(p);
-          } else if (selectedSheetType === "purchasesNonPT") {
-            const p: Purchase = {
-              kode_unik: row.kode_unik || `PO-NPT-${Math.random()}`,
-              tgl_terima_barang: row.tgl_terima_barang || "",
-              tgl_bayar: row.tgl_bayar || "",
-              tgl_po: row.tgl_po || "",
-              no_po: row.no_po || "",
-              vendor: row.vendor || "",
-              no_urut: Number(row.no_urut) || 1,
-              kode_barang: row.kode_barang || "",
-              barang: row.barang || "",
-              qty_kg: Number(row.qty_kg) || 0,
-              qty_terima_kg: Number(row.qty_terima_kg) || 0,
-              dpp: Number(row.dpp) || 0,
-              harga: Number(row.harga) || 0,
-              total: Number(row.total) || 0,
-              note: row.note || "",
-              jual: Number(row.jual) || null,
-              total_jual: Number(row.total_jual) || null,
-              untung: Number(row.untung) || null,
-              persen: Number(row.persen) || null,
-              coa_halal: row.coa_halal || "Y",
-            };
-            addPurchaseNonPT(p);
-          }
-          importCount++;
-        });
-      } else {
-        // Live Mode - Trigger sequential uploads to the backend API gateway
-        for (const row of previewRows) {
-          if (selectedSheetType === "customers") {
-            await api.customers.create(row);
-          } else if (selectedSheetType === "products") {
-            await api.products.create(row);
-          } else if (selectedSheetType === "sales") {
-            const { sumber, ...bodyWithoutSumber } = row;
-            await api.sales.create(bodyWithoutSumber);
-          } else if (selectedSheetType === "purchasesPT") {
-            await api.purchases.createPT(row);
-          } else if (selectedSheetType === "purchasesNonPT") {
-            await api.purchases.createNonPT(row);
-          }
-          importCount++;
+      // Live Mode - Trigger sequential uploads to the backend API gateway
+      for (const row of previewRows) {
+        if (selectedSheetType === "customers") {
+          await api.customers.create(row);
+        } else if (selectedSheetType === "products") {
+          await api.products.create(row);
+        } else if (selectedSheetType === "sales") {
+          const { sumber, ...bodyWithoutSumber } = row;
+          await api.sales.create(bodyWithoutSumber);
+        } else if (selectedSheetType === "purchasesPT") {
+          await api.purchases.createPT(row);
+        } else if (selectedSheetType === "purchasesNonPT") {
+          await api.purchases.createNonPT(row);
         }
+        importCount++;
       }
       setSuccess(`Import complete: Successfully loaded ${importCount} records into the database!`);
       setPreviewRows([]);
@@ -334,16 +226,8 @@ export default function ImportPage() {
         if (!row.kode_unik || !row.no_sj_inv || !row.id || !row.kode_barang) {
           throw new Error(`Row ${insertCount + 1} is missing key values.`);
         }
-        if (isMockMode) {
-          const rowWithSumber = {
-            ...row,
-            sumber: row.tgl ? row.tgl.substring(0, 4) : "2026",
-          };
-          addSale(rowWithSumber as Sale);
-        } else {
-          const { sumber, ...bodyWithoutSumber } = row;
-          await api.sales.create(bodyWithoutSumber as Sale);
-        }
+        const { sumber, ...bodyWithoutSumber } = row;
+        await api.sales.create(bodyWithoutSumber as Sale);
         insertCount++;
       }
       setSuccess(`Success: ${insertCount} Sales Invoices inserted!`);
@@ -379,12 +263,6 @@ export default function ImportPage() {
         bordered
         title={t.import.title}
         subtitle={t.import.subtitle}
-        actions={
-          <span className="px-2.5 py-1 rounded-md border border-border bg-card text-foreground text-[11px] font-semibold flex items-center gap-1.5 shadow-sm">
-            <span className={`w-1.5 h-1.5 rounded-full ${isMockMode ? "bg-amber-500" : "bg-emerald-500"}`} />
-            {isMockMode ? "Mock Mode Active" : "Real Database Connection"}
-          </span>
-        }
       />
 
       {/* Tabs Switcher */}

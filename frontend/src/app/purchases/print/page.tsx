@@ -44,9 +44,7 @@ function terbilang(nilai: number): string {
 function PrintPoContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { isMockMode } = useAppStore();
-  const poNo = searchParams.get("poNo");
-  const tab = searchParams.get("tab") || "pt";
+  const { poNo, tab } = { poNo: searchParams.get("poNo"), tab: searchParams.get("tab") || "pt" };
 
   const [items, setItems] = useState<Purchase[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,17 +72,10 @@ function PrintPoContent() {
         return;
       }
       try {
-        let matchingPurchases: Purchase[] = [];
-        if (isMockMode) {
-          const cache = useAppStore.getState();
-          const list = tab === "pt" ? cache.purchasesPT : cache.purchasesNonPT;
-          matchingPurchases = list.filter((p) => p.no_po === poNo);
-        } else {
-          const list = tab === "pt" 
-            ? await api.purchases.listPT()
-            : await api.purchases.listNonPT();
-          matchingPurchases = list.filter((p: Purchase) => p.no_po === poNo);
-        }
+        const list = tab === "pt" 
+          ? await api.purchases.listPT()
+          : await api.purchases.listNonPT();
+        const matchingPurchases: Purchase[] = list.filter((p: Purchase) => p.no_po === poNo);
 
         if (matchingPurchases.length === 0) {
           throw new Error(`No purchase order records found matching "${poNo}"`);
@@ -107,7 +98,7 @@ function PrintPoContent() {
       }
     };
     loadPoData();
-  }, [poNo, tab, isMockMode]);
+  }, [poNo, tab]);
 
   if (loading) {
     return (

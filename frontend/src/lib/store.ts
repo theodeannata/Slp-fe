@@ -128,10 +128,6 @@ interface AppState {
   setLanguage: (lang: "en" | "id") => void;
   toggleLanguage: () => void;
 
-  // Mock Mode Toggle
-  isMockMode: boolean;
-  setMockMode: (mock: boolean) => void;
-
   // Auth State
   user: User | null;
   role: "admin" | "master" | "db_admin" | "pending";
@@ -139,12 +135,7 @@ interface AppState {
   setAuth: (user: User | null, role: "admin" | "master" | "db_admin" | "pending", session?: any) => void;
   logout: () => void;
 
-  // Migration status
-  migrationStatus: "idle" | "running" | "success" | "error";
-  migrationMessage: string;
-  triggerMigration: () => Promise<void>;
-
-  // Data Lists (Mock Mode data caches)
+  // Data Lists (in-memory cache hydrated from backend API)
   customers: Customer[];
   vendors: Vendor[];
   products: Product[];
@@ -196,273 +187,6 @@ interface AppState {
   setGoodsReceiveNotes: (grns: GoodsReceiveNote[]) => void;
 }
 
-// Seed mock data helper
-const initialCustomers: Customer[] = [
-  {
-    customer_id: "A001",
-    customer: "Agus Catur",
-    npwp_ktp: "12.345.678.9-012.000",
-    address: "Jakarta Barat, DKI Jakarta",
-    city: "Jakarta",
-  },
-  {
-    customer_id: "B001",
-    customer: "Budi Santoso",
-    npwp_ktp: "98.765.432.1-098.000",
-    address: "Surabaya Industrial Estate",
-    city: "Surabaya",
-  },
-  {
-    customer_id: "C001",
-    customer: "CV. Maju Jaya Bersama",
-    npwp_ktp: "11.222.333.4-555.000",
-    address: "Kawasan Industri Cikarang",
-    city: "Bekasi",
-  },
-];
-
-const initialVendors: Vendor[] = [
-  {
-    vendor_id: "V001",
-    vendor: "Barentz Indonesia",
-    npwp_ktp: "12.345.678.9-012.000",
-    address: "Sudirman Cav 21",
-    city: "Jakarta",
-  },
-  {
-    vendor_id: "V002",
-    vendor: "Toko Kimia Sentosa",
-    npwp_ktp: "98.765.432.1-098.000",
-    address: "Kawasan Industri Jababeka",
-    city: "Bekasi",
-  },
-];
-
-const initialProducts: Product[] = [
-  {
-    kode_product: "ALS",
-    nama_product: "Alumunium Sulfat Crystal Bongkah",
-    kemasan_kg: 50.0,
-    unit: "SAK",
-  },
-  {
-    kode_product: "PRX",
-    nama_product: "Sodium Benzoat Purox",
-    kemasan_kg: 25.0,
-    unit: "SAK",
-  },
-  {
-    kode_product: "WHN",
-    nama_product: "Sodium Benzoat Wuhan",
-    kemasan_kg: 25.0,
-    unit: "SAK",
-  },
-];
-
-const initialSales: Sale[] = [
-  {
-    kode_unik: "SLP/INV/0722/0002-1",
-    sumber: "2022",
-    tgl: "2022-07-12",
-    no_sj_inv: "SLP/INV/0722/0002",
-    id: "A001",
-    customer: "Agus Catur",
-    no_urut: 1,
-    kode_barang: "ALS",
-    barang: "Alumunium Sulfat Crystal Bongkah",
-    satuan_kemasan: 50.0,
-    qty_kg: 5000.0,
-    harga_exc: 14864.86,
-    harga_inc: 16500.0,
-    total_include: 82500000.0,
-    nilai_lain: null,
-    ppn: 8250000,
-    tempo: 14,
-    jatuh_tempo: "2022-07-26",
-    tgl_bayar_1: "2022-08-01",
-    nilai_bayar_1: 82500000.0,
-    sisa: 0.0,
-    terbayar: 82500000.0,
-    status_tempo: "Lunas",
-    bagi_hasil: "Agustus",
-    npwp: "12.345.678.9-012.000",
-    catatan: "Kirim ke Gudang Cikarang",
-    catatan2: null,
-    fp: "T",
-  },
-  {
-    kode_unik: "SLP/INV/0122/0002-1",
-    sumber: "non_pt",
-    tgl: "2022-01-26",
-    no_sj_inv: "SLP/INV/0122/0002",
-    id: "B001",
-    customer: "Budi Santoso",
-    no_urut: 1,
-    kode_barang: "PRX",
-    barang: "Sodium Benzoat Purox",
-    satuan_kemasan: 25.0,
-    qty_kg: 200.0,
-    harga_exc: null,
-    harga_inc: 64000.0,
-    total_include: 12800000.0,
-    nilai_lain: null,
-    ppn: null,
-    tempo: 30,
-    jatuh_tempo: "2022-02-25",
-    tgl_bayar_1: "2022-02-25",
-    nilai_bayar_1: 12800000.0,
-    sisa: 0.0,
-    terbayar: 12800000.0,
-    status_tempo: "Lunas",
-    bagi_hasil: "Februari",
-    npwp: null,
-    catatan: "Ada di rekening non-PT",
-    catatan2: null,
-    fp: "F",
-  },
-  {
-    kode_unik: "SLP/INV/0123/0212-1",
-    sumber: "2023",
-    tgl: "2023-01-03",
-    no_sj_inv: "SLP/INV/0123/0212",
-    id: "C001",
-    customer: "CV. Maju Jaya Bersama",
-    no_urut: 1,
-    kode_barang: "PRX",
-    barang: "Sodium Benzoat Purox",
-    satuan_kemasan: 25.0,
-    qty_kg: 150.0,
-    harga_exc: 18468.47,
-    harga_inc: 20500.0,
-    total_include: 3075000.0,
-    nilai_lain: null,
-    ppn: 337837,
-    tempo: 30,
-    jatuh_tempo: "2023-02-02",
-    tgl_bayar_1: "2023-02-09",
-    nilai_bayar_1: 3075000.0,
-    sisa: 0.0,
-    terbayar: 3075000.0,
-    status_tempo: "Lunas",
-    bagi_hasil: "Februari",
-    npwp: "11.222.333.4-555.000",
-    catatan: "Faktur Pajak Standard",
-    catatan2: null,
-    fp: "T",
-  },
-  {
-    kode_unik: "SLP/INV/0124/0001-1",
-    sumber: "2024",
-    tgl: "2024-01-02",
-    no_sj_inv: "SLP/INV/0124/0001",
-    id: "B001",
-    customer: "Budi Santoso",
-    no_urut: 1,
-    kode_barang: "PRX",
-    barang: "Sodium Benzoat Purox",
-    satuan_kemasan: 25.0,
-    qty_kg: 50.0,
-    harga_exc: 39639.64,
-    harga_inc: 44000.0,
-    total_include: 2200000.0,
-    nilai_lain: null,
-    ppn: 236036,
-    tempo: 30,
-    jatuh_tempo: "2024-02-01",
-    tgl_bayar_1: "2024-02-13",
-    nilai_bayar_1: 2200000.0,
-    sisa: 0.0,
-    terbayar: 2200000.0,
-    status_tempo: "Lunas",
-    bagi_hasil: "Februari",
-    npwp: "98.765.432.1-098.000",
-    catatan: "Pengiriman via ekspedisi internal",
-    catatan2: "Faktur Pajak Standard",
-    fp: "T",
-  },
-  {
-    kode_unik: "SLP/INV/0426/0045-1",
-    sumber: "2026",
-    tgl: "2026-04-10",
-    no_sj_inv: "SLP/INV/0426/0045",
-    id: "A001",
-    customer: "Agus Catur",
-    no_urut: 1,
-    kode_barang: "ALS",
-    barang: "Alumunium Sulfat Crystal Bongkah",
-    satuan_kemasan: 50.0,
-    qty_kg: 2000.0,
-    harga_exc: 5000.0,
-    harga_inc: 5550.0,
-    total_include: 11100000.0,
-    nilai_lain: null,
-    ppn: 1100000,
-    tempo: 14,
-    jatuh_tempo: "2026-04-24",
-    tgl_bayar_1: null,
-    nilai_bayar_1: null,
-    sisa: 11100000.0,
-    terbayar: 0.0,
-    status_tempo: "Belum Lunas",
-    bagi_hasil: null,
-    npwp: "12.345.678.9-012.000",
-    catatan: "Gudang Barat",
-    catatan2: null,
-    fp: "T",
-  },
-];
-
-const initialPurchasesPT: Purchase[] = [
-  {
-    kode_unik: "SLP/PO/0622/0001-1",
-    tgl_terima_barang: "2022-06-29",
-    tgl_bayar: "2022-06-29",
-    tgl_po: "2022-06-28",
-    no_po: "SLP/PO/0622/0001",
-    vendor_id: "V001",
-    vendor: "Barentz Indonesia",
-    no_urut: 1,
-    kode_barang: "WHN",
-    barang: "Sodium Benzoat Wuhan",
-    qty_kg: 300.0,
-    qty_terima_kg: 300.0,
-    dpp: 30500.0,
-    harga: 33855.0,
-    total: 10156500.0,
-    note: "PO Urgent",
-    jual: 35000.0,
-    total_jual: 10500000.0,
-    untung: 343500.0,
-    persen: 3.38,
-  },
-];
-
-const initialPurchasesNonPT: Purchase[] = [
-  {
-    kode_unik: "SLP/PO/0122/0001-1",
-    tgl_terima_barang: "2022-01-15",
-    tgl_bayar: "2022-01-20",
-    tgl_po: "2022-01-10",
-    no_po: "SLP/PO/0122/0001",
-    vendor_id: "V002",
-    vendor: "Toko Kimia Sentosa",
-    no_urut: 1,
-    kode_barang: "ALS",
-    barang: "Alumunium Sulfat Crystal Bongkah",
-    qty_kg: 1000.0,
-    qty_terima_kg: 1000.0,
-    dpp: 4000.0,
-    harga: 4440.0,
-    total: 4440000.0,
-    note: "Pengecekan COA Halal",
-    jual: 5000.0,
-    total_jual: 5000000.0,
-    untung: 560000.0,
-    persen: 12.6,
-    coa_halal: "Y",
-  },
-];
-
 const getLocalStorage = (key: string, fallback: any) => {
   if (typeof window === "undefined") return fallback;
   try {
@@ -477,8 +201,8 @@ const setLocalStorage = (key: string, value: any) => {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(key, JSON.stringify(value));
-    } catch (e) {
-      console.error(e);
+    } catch {
+      // Ignore storage quota/access errors
     }
   }
 };
@@ -518,15 +242,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  // Mock Mode (toggled true by default unless overrides are met)
-  isMockMode: getLocalStorage("slp_mock_mode", false),
-  setMockMode: (mock) => {
-    set({ isMockMode: mock });
-    setLocalStorage("slp_mock_mode", mock);
-  },
-
   // Auth State
-  user: getLocalStorage("slp_user", { email: "master@slp.id", id: "demo-user-id" }),
+  user: getLocalStorage("slp_user", null),
   role: getLocalStorage("slp_role", "pending") as "admin" | "master" | "db_admin" | "pending",
   session: null,
   setAuth: (user, role, session = null) => {
@@ -535,329 +252,115 @@ export const useAppStore = create<AppState>((set, get) => ({
     setLocalStorage("slp_role", role);
   },
   logout: () => {
-    set({ user: null, role: "pending", session: null });
+    set({
+      user: null,
+      role: "pending",
+      session: null,
+      customers: [],
+      vendors: [],
+      products: [],
+      sales: [],
+      purchasesPT: [],
+      purchasesNonPT: [],
+      goodsReceiveNotes: [],
+    });
     if (typeof window !== "undefined") {
       window.localStorage.removeItem("slp_user");
       window.localStorage.removeItem("slp_role");
+      window.localStorage.removeItem("slp_mock_mode");
     }
   },
 
-  // Migration status
-  migrationStatus: "idle",
-  migrationMessage: "",
-  triggerMigration: async () => {
-    set({ migrationStatus: "running", migrationMessage: "Starting Excel ingestion tasks..." });
-    if (get().isMockMode) {
-      // Simulate background migration delay
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-      set({
-        migrationStatus: "success",
-        migrationMessage: "Successfully imported 142 records from Ledgers.xlsx!",
-      });
-      // Optionally seed some additional items here
-    } else {
-      // Handled in api client trigger
-    }
-  },
-
-  // Core lists with local storage persistence
-  customers: getLocalStorage("slp_customers", initialCustomers),
-  vendors: getLocalStorage("slp_vendors", initialVendors),
-  products: getLocalStorage("slp_products", initialProducts),
-  sales: getLocalStorage("slp_sales", initialSales),
-  purchasesPT: getLocalStorage("slp_purchases_pt", initialPurchasesPT),
-  purchasesNonPT: getLocalStorage("slp_purchases_nopt", initialPurchasesNonPT),
-  goodsReceiveNotes: getLocalStorage("slp_goods_receive_notes", []),
+  // Core lists (in-memory only, populated from backend API)
+  customers: [],
+  vendors: [],
+  products: [],
+  sales: [],
+  purchasesPT: [],
+  purchasesNonPT: [],
+  goodsReceiveNotes: [],
 
   // Customer Actions
-  addCustomer: (cust) => {
-    const list = [...get().customers, cust];
-    set({ customers: list });
-    setLocalStorage("slp_customers", list);
-  },
-  updateCustomer: (id, updatedFields) => {
-    const list = get().customers.map((c) =>
-      c.customer_id === id ? { ...c, ...updatedFields } : c
-    );
-    set({ customers: list });
-    setLocalStorage("slp_customers", list);
-
-    // Mock cascade update to sales
-    if (updatedFields.customer_id || updatedFields.customer) {
-      const salesList = get().sales.map((s) =>
-        s.id === id
-          ? {
-              ...s,
-              ...(updatedFields.customer_id && { id: updatedFields.customer_id }),
-              ...(updatedFields.customer && { customer: updatedFields.customer }),
-            }
-          : s
-      );
-      set({ sales: salesList });
-      setLocalStorage("slp_sales", salesList);
-    }
-  },
-  deleteCustomer: (id) => {
-    const list = get().customers.filter((c) => c.customer_id !== id);
-    set({ customers: list });
-    setLocalStorage("slp_customers", list);
-  },
+  addCustomer: (cust) => set({ customers: [...get().customers, cust] }),
+  updateCustomer: (id, updatedFields) =>
+    set({
+      customers: get().customers.map((c) =>
+        c.customer_id === id ? { ...c, ...updatedFields } : c
+      ),
+    }),
+  deleteCustomer: (id) =>
+    set({ customers: get().customers.filter((c) => c.customer_id !== id) }),
 
   // Vendor Actions
-  addVendor: (v) => {
-    const list = [...get().vendors, v];
-    set({ vendors: list });
-    setLocalStorage("slp_vendors", list);
-  },
-  updateVendor: (id, updatedFields) => {
-    const list = get().vendors.map((v) =>
-      v.vendor_id === id ? { ...v, ...updatedFields } : v
-    );
-    set({ vendors: list });
-    setLocalStorage("slp_vendors", list);
-
-    // Mock cascade update to purchases
-    if (updatedFields.vendor_id || updatedFields.vendor) {
-      const ptList = get().purchasesPT.map((p) =>
-        p.vendor_id === id
-          ? {
-              ...p,
-              ...(updatedFields.vendor_id && { vendor_id: updatedFields.vendor_id }),
-              ...(updatedFields.vendor && { vendor: updatedFields.vendor }),
-            }
-          : p
-      );
-      const nonPtList = get().purchasesNonPT.map((p) =>
-        p.vendor_id === id
-          ? {
-              ...p,
-              ...(updatedFields.vendor_id && { vendor_id: updatedFields.vendor_id }),
-              ...(updatedFields.vendor && { vendor: updatedFields.vendor }),
-            }
-          : p
-      );
-      set({ purchasesPT: ptList, purchasesNonPT: nonPtList });
-      setLocalStorage("slp_purchases_pt", ptList);
-      setLocalStorage("slp_purchases_nopt", nonPtList);
-    }
-  },
-  deleteVendor: (id) => {
-    const list = get().vendors.filter((v) => v.vendor_id !== id);
-    set({ vendors: list });
-    setLocalStorage("slp_vendors", list);
-  },
+  addVendor: (v) => set({ vendors: [...get().vendors, v] }),
+  updateVendor: (id, updatedFields) =>
+    set({
+      vendors: get().vendors.map((v) =>
+        v.vendor_id === id ? { ...v, ...updatedFields } : v
+      ),
+    }),
+  deleteVendor: (id) =>
+    set({ vendors: get().vendors.filter((v) => v.vendor_id !== id) }),
 
   // Product Actions
-  addProduct: (prod) => {
-    const list = [...get().products, prod];
-    set({ products: list });
-    setLocalStorage("slp_products", list);
-  },
-  updateProduct: (code, updatedFields) => {
-    const list = get().products.map((p) =>
-      p.kode_product === code ? { ...p, ...updatedFields } : p
-    );
-    set({ products: list });
-    setLocalStorage("slp_products", list);
-
-    // Mock cascade update to purchases and sales
-    if (updatedFields.kode_product || updatedFields.nama_product) {
-      const ptList = get().purchasesPT.map((p) =>
-        p.kode_barang === code
-          ? {
-              ...p,
-              ...(updatedFields.kode_product && { kode_barang: updatedFields.kode_product }),
-              ...(updatedFields.nama_product && { barang: updatedFields.nama_product }),
-            }
-          : p
-      );
-      const nonPtList = get().purchasesNonPT.map((p) =>
-        p.kode_barang === code
-          ? {
-              ...p,
-              ...(updatedFields.kode_product && { kode_barang: updatedFields.kode_product }),
-              ...(updatedFields.nama_product && { barang: updatedFields.nama_product }),
-            }
-          : p
-      );
-      const salesList = get().sales.map((s) =>
-        s.kode_barang === code
-          ? {
-              ...s,
-              ...(updatedFields.kode_product && { kode_barang: updatedFields.kode_product }),
-              ...(updatedFields.nama_product && { barang: updatedFields.nama_product }),
-            }
-          : s
-      );
-      set({ purchasesPT: ptList, purchasesNonPT: nonPtList, sales: salesList });
-      setLocalStorage("slp_purchases_pt", ptList);
-      setLocalStorage("slp_purchases_nopt", nonPtList);
-      setLocalStorage("slp_sales", salesList);
-    }
-  },
-  deleteProduct: (code) => {
-    const list = get().products.filter((p) => p.kode_product !== code);
-    set({ products: list });
-    setLocalStorage("slp_products", list);
-  },
+  addProduct: (prod) => set({ products: [...get().products, prod] }),
+  updateProduct: (code, updatedFields) =>
+    set({
+      products: get().products.map((p) =>
+        p.kode_product === code ? { ...p, ...updatedFields } : p
+      ),
+    }),
+  deleteProduct: (code) =>
+    set({ products: get().products.filter((p) => p.kode_product !== code) }),
 
   // Sales Actions
-  addSale: (sale) => {
-    const list = [...get().sales, sale];
-    set({ sales: list });
-    setLocalStorage("slp_sales", list);
-  },
-  updateSale: (code, updatedFields) => {
-    const list = get().sales.map((s) =>
-      s.kode_unik === code ? { ...s, ...updatedFields } : s
-    );
-    set({ sales: list });
-    setLocalStorage("slp_sales", list);
-  },
-  deleteSale: (code) => {
-    const list = get().sales.filter((s) => s.kode_unik !== code);
-    set({ sales: list });
-    setLocalStorage("slp_sales", list);
-  },
+  addSale: (sale) => set({ sales: [...get().sales, sale] }),
+  updateSale: (code, updatedFields) =>
+    set({
+      sales: get().sales.map((s) =>
+        s.kode_unik === code ? { ...s, ...updatedFields } : s
+      ),
+    }),
+  deleteSale: (code) =>
+    set({ sales: get().sales.filter((s) => s.kode_unik !== code) }),
 
   // Purchases actions
-  addPurchasePT: (p) => {
-    const list = [...get().purchasesPT, p];
-    set({ purchasesPT: list });
-    setLocalStorage("slp_purchases_pt", list);
-  },
-  updatePurchasePT: (code, updatedFields) => {
-    const list = get().purchasesPT.map((p) =>
-      p.kode_unik === code ? { ...p, ...updatedFields } : p
-    );
-    set({ purchasesPT: list });
-    setLocalStorage("slp_purchases_pt", list);
-  },
-  deletePurchasePT: (code) => {
-    const list = get().purchasesPT.filter((p) => p.kode_unik !== code);
-    set({ purchasesPT: list });
-    setLocalStorage("slp_purchases_pt", list);
-  },
-  addPurchaseNonPT: (p) => {
-    const list = [...get().purchasesNonPT, p];
-    set({ purchasesNonPT: list });
-    setLocalStorage("slp_purchases_nopt", list);
-  },
-  updatePurchaseNonPT: (code, updatedFields) => {
-    const list = get().purchasesNonPT.map((p) =>
-      p.kode_unik === code ? { ...p, ...updatedFields } : p
-    );
-    set({ purchasesNonPT: list });
-    setLocalStorage("slp_purchases_nopt", list);
-  },
-  deletePurchaseNonPT: (code) => {
-    const list = get().purchasesNonPT.filter((p) => p.kode_unik !== code);
-    set({ purchasesNonPT: list });
-    setLocalStorage("slp_purchases_nopt", list);
-  },
+  addPurchasePT: (p) => set({ purchasesPT: [...get().purchasesPT, p] }),
+  updatePurchasePT: (code, updatedFields) =>
+    set({
+      purchasesPT: get().purchasesPT.map((p) =>
+        p.kode_unik === code ? { ...p, ...updatedFields } : p
+      ),
+    }),
+  deletePurchasePT: (code) =>
+    set({ purchasesPT: get().purchasesPT.filter((p) => p.kode_unik !== code) }),
+  addPurchaseNonPT: (p) => set({ purchasesNonPT: [...get().purchasesNonPT, p] }),
+  updatePurchaseNonPT: (code, updatedFields) =>
+    set({
+      purchasesNonPT: get().purchasesNonPT.map((p) =>
+        p.kode_unik === code ? { ...p, ...updatedFields } : p
+      ),
+    }),
+  deletePurchaseNonPT: (code) =>
+    set({ purchasesNonPT: get().purchasesNonPT.filter((p) => p.kode_unik !== code) }),
 
   // Goods Receive Notes Actions
-  addGoodsReceiveNote: (grn) => {
-    const list = [...get().goodsReceiveNotes, grn];
-    set({ goodsReceiveNotes: list });
-    setLocalStorage("slp_goods_receive_notes", list);
-
-    // Sync trigger
-    const isPT = grn.pembelian_id !== null;
-    const parentId = grn.pembelian_id || grn.beli_non_pt_id;
-    if (parentId) {
-      const parentGrns = list.filter((g) => isPT ? g.pembelian_id === parentId : g.beli_non_pt_id === parentId);
-      const totalQty = parentGrns.reduce((sum, g) => sum + g.qty_terima_kg, 0);
-      const latestDate = parentGrns.reduce((max, g) => g.tgl_terima > max ? g.tgl_terima : max, grn.tgl_terima);
-      if (isPT) {
-        const ptList = get().purchasesPT.map((p) => p.kode_unik === parentId ? { ...p, qty_terima_kg: totalQty, tgl_terima_barang: latestDate } : p);
-        set({ purchasesPT: ptList });
-        setLocalStorage("slp_purchases_pt", ptList);
-      } else {
-        const nonPtList = get().purchasesNonPT.map((p) => p.kode_unik === parentId ? { ...p, qty_terima_kg: totalQty, tgl_terima_barang: latestDate } : p);
-        set({ purchasesNonPT: nonPtList });
-        setLocalStorage("slp_purchases_nopt", nonPtList);
-      }
-    }
-  },
-  updateGoodsReceiveNote: (id, updatedFields) => {
-    const list = get().goodsReceiveNotes.map((g) => g.id === id ? { ...g, ...updatedFields } : g);
-    set({ goodsReceiveNotes: list });
-    setLocalStorage("slp_goods_receive_notes", list);
-
-    const grn = list.find((g) => g.id === id);
-    if (grn) {
-      const isPT = grn.pembelian_id !== null;
-      const parentId = grn.pembelian_id || grn.beli_non_pt_id;
-      if (parentId) {
-        const parentGrns = list.filter((g) => isPT ? g.pembelian_id === parentId : g.beli_non_pt_id === parentId);
-        const totalQty = parentGrns.reduce((sum, g) => sum + g.qty_terima_kg, 0);
-        const latestDate = parentGrns.reduce((max, g) => g.tgl_terima > max ? g.tgl_terima : max, grn.tgl_terima);
-        if (isPT) {
-          const ptList = get().purchasesPT.map((p) => p.kode_unik === parentId ? { ...p, qty_terima_kg: totalQty, tgl_terima_barang: latestDate } : p);
-          set({ purchasesPT: ptList });
-          setLocalStorage("slp_purchases_pt", ptList);
-        } else {
-          const nonPtList = get().purchasesNonPT.map((p) => p.kode_unik === parentId ? { ...p, qty_terima_kg: totalQty, tgl_terima_barang: latestDate } : p);
-          set({ purchasesNonPT: nonPtList });
-          setLocalStorage("slp_purchases_nopt", nonPtList);
-        }
-      }
-    }
-  },
-  deleteGoodsReceiveNote: (id) => {
-    const grn = get().goodsReceiveNotes.find((g) => g.id === id);
-    const list = get().goodsReceiveNotes.filter((g) => g.id !== id);
-    set({ goodsReceiveNotes: list });
-    setLocalStorage("slp_goods_receive_notes", list);
-
-    if (grn) {
-      const isPT = grn.pembelian_id !== null;
-      const parentId = grn.pembelian_id || grn.beli_non_pt_id;
-      if (parentId) {
-        const parentGrns = list.filter((g) => isPT ? g.pembelian_id === parentId : g.beli_non_pt_id === parentId);
-        const totalQty = parentGrns.length > 0 ? parentGrns.reduce((sum, g) => sum + g.qty_terima_kg, 0) : 0;
-        const latestDate = parentGrns.length > 0 ? parentGrns.reduce((max, g) => g.tgl_terima > max ? g.tgl_terima : max, "") : "";
-        if (isPT) {
-          const ptList = get().purchasesPT.map((p) => p.kode_unik === parentId ? { ...p, qty_terima_kg: totalQty, tgl_terima_barang: latestDate || "" } : p);
-          set({ purchasesPT: ptList });
-          setLocalStorage("slp_purchases_pt", ptList);
-        } else {
-          const nonPtList = get().purchasesNonPT.map((p) => p.kode_unik === parentId ? { ...p, qty_terima_kg: totalQty, tgl_terima_barang: latestDate || "" } : p);
-          set({ purchasesNonPT: nonPtList });
-          setLocalStorage("slp_purchases_nopt", nonPtList);
-        }
-      }
-    }
-  },
+  addGoodsReceiveNote: (grn) => set({ goodsReceiveNotes: [...get().goodsReceiveNotes, grn] }),
+  updateGoodsReceiveNote: (id, updatedFields) =>
+    set({
+      goodsReceiveNotes: get().goodsReceiveNotes.map((g) =>
+        g.id === id ? { ...g, ...updatedFields } : g
+      ),
+    }),
+  deleteGoodsReceiveNote: (id) =>
+    set({ goodsReceiveNotes: get().goodsReceiveNotes.filter((g) => g.id !== id) }),
 
   // Synchronization Setters
-  setCustomers: (customers) => {
-    set({ customers });
-    setLocalStorage("slp_customers", customers);
-  },
-  setProducts: (products) => {
-    set({ products });
-    setLocalStorage("slp_products", products);
-  },
-  setSales: (sales) => {
-    set({ sales });
-    setLocalStorage("slp_sales", sales);
-  },
-  setPurchasesPT: (purchasesPT) => {
-    set({ purchasesPT });
-    setLocalStorage("slp_purchases_pt", purchasesPT);
-  },
-  setPurchasesNonPT: (purchasesNonPT) => {
-    set({ purchasesNonPT });
-    setLocalStorage("slp_purchases_nopt", purchasesNonPT);
-  },
-  setVendors: (vendors) => {
-    set({ vendors });
-    setLocalStorage("slp_vendors", vendors);
-  },
-  setGoodsReceiveNotes: (goodsReceiveNotes) => {
-    set({ goodsReceiveNotes });
-    setLocalStorage("slp_goods_receive_notes", goodsReceiveNotes);
-  },
+  setCustomers: (customers) => set({ customers }),
+  setProducts: (products) => set({ products }),
+  setSales: (sales) => set({ sales }),
+  setPurchasesPT: (purchasesPT) => set({ purchasesPT }),
+  setPurchasesNonPT: (purchasesNonPT) => set({ purchasesNonPT }),
+  setVendors: (vendors) => set({ vendors }),
+  setGoodsReceiveNotes: (goodsReceiveNotes) => set({ goodsReceiveNotes }),
 }));

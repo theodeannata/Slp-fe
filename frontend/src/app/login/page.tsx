@@ -4,11 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAppStore } from "@/lib/store";
 import { supabase, isSupabaseConfigured } from "@/lib/supabaseClient";
-import { Lock, Mail, Shield, User } from "lucide-react";
+import { Lock, Mail } from "lucide-react";
 import { motion } from "framer-motion";
 import { useTranslation } from "@/lib/i18n";
+import { isServiceOfflineError } from "@/lib/api";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { FeedbackAlerts } from "@/components/shared";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 
 import {
   Card,
@@ -20,14 +22,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 
 export default function Login() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { setAuth, setMockMode } = useAppStore();
+  const { setAuth, theme } = useAppStore();
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,7 +46,13 @@ export default function Login() {
     setError(null);
 
     if (!isSupabaseConfigured) {
-      setError("Supabase is not configured. Please use Demo Mode below.");
+      setError(t.login.serviceOffline);
+      setLoading(false);
+      return;
+    }
+
+    if (turnstileSiteKey && !captchaToken) {
+      setError("Please complete the security verification check.");
       setLoading(false);
       return;
     }
@@ -51,6 +61,7 @@ export default function Login() {
       const { data, error: authError } = await supabase.auth.signInWithPassword({
         email,
         password,
+        ...(captchaToken ? { options: { captchaToken } } : {}),
       });
 
       if (authError) throw authError;
@@ -69,29 +80,31 @@ export default function Login() {
         } catch {
           // role stays "pending" if lookup fails
         }
+        if (role === "pending") {
+          await supabase.auth.signOut();
+          setError("Account does not have an active role. Please contact the DB Admin.");
+          setCaptchaToken(null);
+          setTurnstileReset((n) => n + 1);
+          return;
+        }
         setAuth(
           { email: data.user.email || email, id: data.user.id },
           role,
           data.session
         );
-        setMockMode(false);
         router.push("/");
       }
     } catch (err: any) {
-      setError(err.message || "Authentication failed. Check your credentials.");
+      if (isServiceOfflineError(err) || err?.message?.includes("fetch")) {
+        setError(t.login.serviceOffline);
+      } else {
+        setError(err.message || "Authentication failed. Check your credentials.");
+      }
+      setCaptchaToken(null);
+      setTurnstileReset((n) => n + 1);
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleDemoLogin = (role: "admin" | "master") => {
-    setMockMode(true);
-    setAuth(
-      { email: `${role}@slp.id`, id: `mock-${role}-uid` },
-      role,
-      { access_token: "mock-jwt-token" }
-    );
-    router.push("/");
   };
 
   return (
@@ -159,6 +172,17 @@ export default function Login() {
                 </div>
               </div>
 
+              {turnstileSiteKey && (
+                <TurnstileWidget
+                  siteKey={turnstileSiteKey}
+                  theme={theme === "dark" ? "dark" : "light"}
+                  resetSignal={turnstileReset}
+                  onVerify={setCaptchaToken}
+                  onExpire={() => setCaptchaToken(null)}
+                  onError={() => setCaptchaToken(null)}
+                />
+              )}
+
               <FeedbackAlerts error={error} />
 
               <Button
@@ -169,39 +193,6 @@ export default function Login() {
                 {loading ? t.login.signingIn : t.login.signInBtn}
               </Button>
             </form>
-
-            {/* Demo Sandbox Gate */}
-            {process.env.NEXT_PUBLIC_ALLOW_DEMO_SANDBOX === "true" && (
-              <>
-                <div className="relative my-6 flex items-center justify-center">
-                  <Separator className="w-full" />
-                  <span className="absolute px-3 bg-card text-[10px] text-muted-foreground uppercase tracking-wider font-bold">
-                    {t.login.demoAccess}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => handleDemoLogin("admin")}
-                    className="text-xs font-semibold gap-1.5"
-                  >
-                    <User className="w-3.5 h-3.5 text-muted-foreground" />
-                    <span>{t.login.demoAdmin}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => handleDemoLogin("master")}
-                    className="text-xs font-semibold gap-1.5"
-                  >
-                    <Shield className="w-3.5 h-3.5 text-muted-foreground" />
-                    <span>{t.login.demoMaster}</span>
-                  </Button>
-                </div>
-              </>
-            )}
           </CardContent>
         </Card>
       </motion.div>

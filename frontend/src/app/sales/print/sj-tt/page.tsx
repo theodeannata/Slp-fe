@@ -13,7 +13,6 @@ import { formatDateIndo } from "@/lib/utils";
 function PrintSjContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { isMockMode } = useAppStore();
   const invoiceNo = searchParams.get("invoiceNo");
 
   const [items, setItems] = useState<Sale[]>([]);
@@ -52,13 +51,8 @@ function PrintSjContent() {
       }
       try {
         let matchingSales: Sale[] = [];
-        if (isMockMode) {
-          const list = useAppStore.getState().sales;
-          matchingSales = list.filter((s) => s.no_sj_inv === invoiceNo);
-        } else {
-          const list = await api.sales.list();
-          matchingSales = list.filter((s: Sale) => s.no_sj_inv === invoiceNo);
-        }
+        const list = await api.sales.list();
+        matchingSales = list.filter((s: Sale) => s.no_sj_inv === invoiceNo);
 
         if (matchingSales.length === 0) {
           throw new Error(`No invoice records found matching "${invoiceNo}"`);
@@ -79,7 +73,7 @@ function PrintSjContent() {
       }
     };
     loadInvoiceData();
-  }, [invoiceNo, isMockMode]);
+  }, [invoiceNo]);
 
   if (loading) {
     return (

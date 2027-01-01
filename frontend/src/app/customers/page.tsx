@@ -24,7 +24,7 @@ import {
 
 export default function CustomersPage() {
   const { t } = useTranslation();
-  const { customers, role, isMockMode, setCustomers } = useAppStore();
+  const { customers, role, setCustomers } = useAppStore();
   const [data, setData] = useState<Customer[]>(customers);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,17 +43,10 @@ export default function CustomersPage() {
     setIsLoading(true);
     setError(null);
     try {
-      let list: Customer[] = [];
-      if (isMockMode) {
-        list = useAppStore.getState().customers;
-      } else {
-        list = await api.customers.list();
-      }
+      const list: Customer[] = await api.customers.list();
       const sorted = [...list].sort((a, b) => a.customer.localeCompare(b.customer));
       setData(sorted);
-      if (!isMockMode) {
-        setCustomers(list);
-      }
+      setCustomers(list);
     } catch (err: any) {
       setError(err.message || "Failed to load customers.");
     } finally {
@@ -64,7 +57,7 @@ export default function CustomersPage() {
   useEffect(() => {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMockMode]);
+  }, []);
 
   const openAddModal = () => {
     setSelectedCust(null);

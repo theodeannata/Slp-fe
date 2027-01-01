@@ -60,29 +60,10 @@ import { SimpleSelect } from "@/components/shared";
 // Dynamic stock calculation helper
 function calculateStock(
   productCode: string,
-  isMockMode: boolean,
   products: Product[],
-  sales: Sale[],
-  purchasesPT: Purchase[],
-  purchasesNonPT: Purchase[]
 ) {
-  if (!isMockMode) {
-    const prod = products.find((p) => p.kode_product === productCode);
-    return prod?.calculated_stock ?? 0;
-  }
-  
-  // In mock mode, aggregate locally from purchases and sales
-  const receivedPT = (purchasesPT || [])
-    .filter((p) => p.kode_barang === productCode)
-    .reduce((acc, p) => acc + (p.qty_terima_kg || 0), 0);
-  const receivedNonPT = (purchasesNonPT || [])
-    .filter((p) => p.kode_barang === productCode)
-    .reduce((acc, p) => acc + (p.qty_terima_kg || 0), 0);
-  const sold = (sales || [])
-    .filter((s) => s.kode_barang === productCode)
-    .reduce((acc, s) => acc + (s.qty_kg || 0), 0);
-    
-  return receivedPT + receivedNonPT - sold;
+  const prod = products.find((p) => p.kode_product === productCode);
+  return prod?.calculated_stock ?? 0;
 }
 
 export default function Dashboard() {
@@ -94,17 +75,9 @@ export default function Dashboard() {
     products,
     purchasesPT,
     purchasesNonPT,
-    isMockMode,
     role,
-    triggerMigration,
     updateProduct,
   } = useAppStore();
-
-  const [loadingMigration, setLoadingMigration] = useState(false);
-  const [migrationFeedback, setMigrationFeedback] = useState<{
-    status: "success" | "error" | null;
-    message: string;
-  }>({ status: null, message: "" });
 
   // UI States for stock logging (Admin)
   const [editedStocks, setEditedStocks] = useState<Record<string, number>>({});
@@ -310,12 +283,8 @@ export default function Dashboard() {
     setStockSuccess(null);
     setStockError(null);
     try {
-      if (isMockMode) {
-        updateProduct(productCode, { warehouse_stock: value });
-      } else {
-        await api.products.update(productCode, { warehouse_stock: value });
-        updateProduct(productCode, { warehouse_stock: value });
-      }
+      await api.products.update(productCode, { warehouse_stock: value });
+      updateProduct(productCode, { warehouse_stock: value });
       setStockSuccess(`Successfully updated stock for ${productCode} to ${value.toLocaleString("id-ID")} kg`);
       setTimeout(() => setStockSuccess(null), 4000);
     } catch (err: any) {
@@ -323,33 +292,6 @@ export default function Dashboard() {
       setTimeout(() => setStockError(null), 5000);
     } finally {
       setUpdatingStock((prev) => ({ ...prev, [productCode]: false }));
-    }
-  };
-
-  const handleMigration = async () => {
-    setLoadingMigration(true);
-    setMigrationFeedback({ status: null, message: "" });
-    try {
-      if (isMockMode) {
-        await triggerMigration();
-        setMigrationFeedback({
-          status: "success",
-          message: "Mock Ingestion complete: Seeded 142 historical items into memory cache.",
-        });
-      } else {
-        const response = await api.migrate.trigger();
-        setMigrationFeedback({
-          status: "success",
-          message: response.detail || "Background Excel Ingestion Task started successfully.",
-        });
-      }
-    } catch (err: any) {
-      setMigrationFeedback({
-        status: "error",
-        message: err.message || "Failed to trigger migration.",
-      });
-    } finally {
-      setLoadingMigration(false);
     }
   };
 
@@ -446,14 +388,6 @@ export default function Dashboard() {
           </p>
         </div>
         <div className="flex items-center gap-2 text-[11px] font-semibold">
-          <span className="px-2.5 py-1 rounded-md border border-border-custom bg-card-bg text-foreground flex items-center gap-1.5 shadow-sm">
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                isMockMode ? "bg-amber-500 animate-pulse" : "bg-emerald-500"
-              }`}
-            />
-            {isMockMode ? t.common.mockMode : t.common.apiClient}
-          </span>
           <span className="px-2.5 py-1 rounded-md border border-border-custom bg-card-bg text-foreground uppercase tracking-wider">
             {t.common.role}: {role}
           </span>
@@ -793,14 +727,7 @@ export default function Dashboard() {
                   </TableHeader>
                   <TableBody className="text-foreground">
                     {products.map((p) => {
-                      const sysStock = calculateStock(
-                        p.kode_product,
-                        isMockMode,
-                        products,
-                        sales,
-                        purchasesPT,
-                        purchasesNonPT
-                      );
+                      const sysStock = calculateStock(p.kode_product, products);
                       const currentLoggedVal = p.warehouse_stock;
                       const hasLoggedCount = currentLoggedVal !== undefined && currentLoggedVal !== null;
                       const diff = hasLoggedCount ? currentLoggedVal - sysStock : null;
@@ -967,14 +894,7 @@ export default function Dashboard() {
                 </TableHeader>
                 <TableBody className="text-foreground">
                   {products.map((p) => {
-                    const sysStock = calculateStock(
-                      p.kode_product,
-                      isMockMode,
-                      products,
-                      sales,
-                      purchasesPT,
-                      purchasesNonPT
-                    );
+                    const sysStock = calculateStock(p.kode_product, products);
                     const currentLoggedVal = p.warehouse_stock;
                     const inputVal = getWarehouseStockValue(p);
                     const isPendingUpdate = updatingStock[p.kode_product];
